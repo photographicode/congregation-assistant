@@ -9,8 +9,8 @@ export const NEEDS = [
 export type Need = (typeof NEEDS)[number]["id"];
 // Links from the territory landing page name a service; each preselects the needs it covers.
 export const SERVICE_NEEDS: Record<string, Need[]> = { scratch: ["cards"], cards: ["cards"], package: ["cards", "map", "software"] };
-// The making steps, in order. Congregations say which they have already finished.
-export const STEPS = [
+// The making steps, in order. The form only asks whether the territories are already drawn (done up to step DRAWN).
+const STEPS = [
   "Drawing all territories",
   "Splitting them",
   "Naming each territory (locality name)",
@@ -19,6 +19,7 @@ export const STEPS = [
   "Making the cards in the shown format",
   "A high-resolution full map with all numbers",
 ];
+export const DRAWN = 2;
 // The starting point before every step: only the congregation boundary KML from Hub.
 export const NOT_STARTED = "Just the KML file from Hub";
 /** What the request says about progress: 0 is "not started", n is "done up to step n". */

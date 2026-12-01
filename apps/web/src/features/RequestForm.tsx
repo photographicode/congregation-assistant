@@ -5,7 +5,7 @@ import { Field } from "../../../../packages/ui/Field";
 import { rpc, config } from "./client";
 import { onTerritoryHost, territoryUrl } from "./territory-site";
 import { KIBIBYTE, readRequestFile, type RequestFile } from "./request-files";
-import { AREAS, EMAIL, NEEDS, NOT_STARTED, progressLabel, progressText, requestDetails, SERVICE_NEEDS, STEPS, sectionState, submitLabel, territoryProblem, type Need } from "./request-form-model";
+import { AREAS, DRAWN, EMAIL, NEEDS, progressText, requestDetails, SERVICE_NEEDS, sectionState, submitLabel, territoryProblem, type Need } from "./request-form-model";
 
 // Public requests that need no sign-in: a new congregation workspace, or territory maps made for a congregation.
 type Kind = "workspace" | "territory";
@@ -202,11 +202,12 @@ function TerritoryFields(props: TerritoryProps) {
       </Section>
       <Section n={2} title={"What do you need?"} done={needs.length > 0}>
         <NeedsPicker value={needs} onChange={props.onNeeds} />
+        <label className="rf-chip">
+          <input type="checkbox" checked={props.progress >= DRAWN} onChange={(e) => props.onProgress(e.target.checked ? DRAWN : 0)} />
+          <span>{"We already have our territories drawn (optional)"}</span>
+        </label>
       </Section>
-      <Section n={3} title={"Where are you now?"} done optional>
-        <ProgressPicker value={props.progress} onChange={props.onProgress} />
-      </Section>
-      <Section n={4} title={"Your KML file and your area"} done={answers[4]!}>
+      <Section n={3} title={"Your KML file and your area"} done={answers[4]!}>
         <BoundaryFiles files={props.files} error={props.fileError} onError={props.onFileError} onChange={props.onFiles} />
         <AreaPicker value={props.areas} onChange={props.onAreas} />
         <Field label={"Anything else? (optional)"} hint={"For example: about 40 territories, roughly 150 houses each, card notes in Malayalam."}>{(p) => <textarea {...p} maxLength={DETAILS_MAX} rows={DETAILS_ROWS} value={form.details} onChange={set("details")} />}</Field>
@@ -236,8 +237,7 @@ function Review(props: TerritoryProps) {
   const { form, needs } = props;
   const rows: [string, string][] = [
     ["About you", [form.name, form.email, form.congregation, form.phone].filter(Boolean).join(" · ")],
-    ["What you need", NEEDS.filter((n) => needs.includes(n.id)).map((n) => n.label).join(", ")],
-    ["Where you are now", progressLabel(props.progress)],
+    ["What you need", [...NEEDS.filter((n) => needs.includes(n.id)).map((n) => n.label), props.progress >= DRAWN ? "territories already drawn" : ""].filter(Boolean).join(", ")],
     ["KML file and area", [props.files.map((f) => f.name).join(", "), props.areas.join(", "), form.details.trim()].filter(Boolean).join(" · ")],
   ];
   return (
@@ -276,35 +276,6 @@ function NeedsPicker({ value, onChange }: { value: Need[]; onChange: (needs: Nee
         <a href={territoryUrl("territory&demo")} target="_blank" rel="noreferrer">{"Try the software demo with 25 territory cards"}</a>
         {". Theme options are available: light, dark or automatic, in a soft or glass style."}
       </p>
-    </fieldset>
-  );
-}
-
-/** Where the congregation is now: tap the last finished step (tap it again to clear). */
-function ProgressPicker({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  return (
-    <fieldset className="rf-steps">
-      <legend className="muted">{"Tap the last step you have finished."}</legend>
-      <ol>
-        <li className="done">
-          <button type="button" aria-pressed={value === 0} onClick={() => onChange(0)}>
-            <span className="rf-dot" aria-hidden="true"><Check /></span>
-            {NOT_STARTED + " (starting point)"}
-          </button>
-        </li>
-        {STEPS.map((step, i) => {
-          const n = i + 1;
-          return (
-            <li key={step} className={n <= value ? "done" : undefined}>
-              <button type="button" aria-pressed={n === value} onClick={() => onChange(n === value ? 0 : n)}>
-                <span className="rf-dot" aria-hidden="true">{n <= value ? <Check /> : n}</span>
-                {step}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="muted" aria-live="polite">{progressLabel(value)}</p>
     </fieldset>
   );
 }

@@ -63,7 +63,7 @@ Sitemap: https://${HOST}/sitemap.xml
 const TITLE = 'Territory Assistant: JW territory manager and map cards';
 const DESCRIPTION = 'Keep, assign and return congregation territories, with the S-13 record and digital cards. We also make Territory Map Cards from your KML file. Free.';
 // Date the landing page last changed, for the sitemap.
-const LASTMOD = '2026-11-18';
+const LASTMOD = '2026-12-01';
 const KEYWORDS = 'territory assistant, territory manager, JW territory, JW territory card, JW territory manager, Jehovah’s Witnesses territory card, Jehovahs Witnesses territory card, S-13, S-13 territory assignment record, digital territory card, language search territory, territory, territory manager, territory card, territory map card, territory maker, congregation territory, Jehovah’s Witnesses, Jehovah’s Witnesses territory, JW territory, S-13, territory assignment record, congregation, KML territory map, QR code territory map, KML file splitter, KML territory splitter, split KML into territories, KML to territory cards, Google My Maps territory, territory map maker, territory QR code, printable territory cards, territory card generator, territory assignment, territory tracker, territory records app, Jehovah’s Witnesses territory cards, JW territory map, JW territory app, field service territory, congregation territory map, territory boundaries, door to door territory, India congregations, Malayalam, Hindi, Tamil, Telugu, Kannada, territory map jw, JW territory map maker, territory JW map maker, territory kml, KML territory maker, kml file splitter, split KML file, KML boundary to territories, territory map generator, territory cards PDF, territory helper, territory app for congregations, Jehovah’s Witnesses congregation, Jehovahs Witnesses, Jehovah witness territory, congregation assistant, publisher territory card, field service territory map';
 const LLMS = `# Territory Assistant
 
@@ -84,7 +84,7 @@ const FAQ = { '@type': 'FAQPage', mainEntity: [
  ['What does it cost?', 'Nothing. We accept only voluntary donations, and none is needed for any service.'],
  ['What do we need to start?', 'Just the KML file of your boundary from Hub. Then choose Territory Cards, a full map, the territory manager, or all three.'],
  ['How do we name the territories?', 'On one private link, with no sign-in. You see each territory on a street map, write its locality name, correct the landmarks and add notes.'],
- ['Who checks the cards?', 'Your congregation’s admin signs in with Google, looks at every card, and comments on any that needs a change or approves them all.'],
+ ['Who checks the cards?', 'Your congregation’s admin opens the private link we email, with no sign-in, looks at every card, and comments on any that needs a change or approves them all.'],
  ['Can we try it first?', 'Yes. The demo has 25 fictional territory cards. Nothing is saved.'],
  ['Is this an official app?', 'No. It is independent and unofficial, made to help congregations keep their territories in order.'],
 ].map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) };
@@ -120,7 +120,7 @@ const BODY = `<main class="tl"><header><p>Territory Assistant · Congregation As
  ['You send the boundary', 'Send the KML file from Hub with the request form. That is all we need to start.'],
  ['We draw and split', 'We split the boundary into territories along the roads and email you as each stage is done.'],
  ['You name them on one link', 'Your congregation opens one private link. For each territory: write the locality name, check the landmarks and add notes. It saves as you type, with no sign-in.'],
- ['We make the cards, you check them', 'Your names go on every Territory Map Card with its QR code. Sign in with Google to check each card, comment or approve. Then we make the full map and you download everything.'],
+ ['We make the cards, you check them', 'Your names go on every Territory Map Card with its QR code. Open the private link we email you to check each card, comment or approve. No sign-in needed. Then we make the full map and you download everything.'],
 ])}</ol>
 <h2>Questions and answers</h2><dl>${FAQ.mainEntity.map((q) => `<dt>${q.name}</dt><dd>${q.acceptedAnswer.text}</dd>`).join('')}</dl>
 <p>Available in English, Malayalam, Kannada, Telugu, Hindi and Tamil. Independent and unofficial. <a href="https://congregationassistant.com/">Congregation Assistant</a></p></main>`;

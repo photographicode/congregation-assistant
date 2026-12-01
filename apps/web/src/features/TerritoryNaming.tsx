@@ -10,7 +10,8 @@ import {useTerritoryTheme} from './territory-prefs';
 import {fit,H,latOf,lngOf,path,px,py,TILE,W,type Geometry} from './naming-map';
 import './territory.css';
 
-const MAX_POINTS=12,SAVE_MS=1200,SHIELD_MS=3000,DIGITS=6;
+// A territory card prints at most 6 landmarks (generator MAX_LANDMARKS).
+const MAX_POINTS=6,SAVE_MS=1200,SHIELD_MS=3000,DIGITS=6;
 const PIN_R=11,PIN_TEXT_DY=4,KEY_CHARS=12,LABEL_DX=PIN_R+PIN_TEXT_DY,LABEL_HALO=3,MAX_ZOOM=2.4,FLIP_AT=0.6;
 /** Street map tiles with the territory outlined (others faint) and the named places. Tap to add a place, unless onAdd is left out. */
 function NamingMap({g,others,points,onAdd}:{g:Geometry;others:Geometry[];points:api.NamingPoint[];onAdd?:(p:api.NamingPoint)=>void}){
@@ -111,7 +112,7 @@ export function Editor({token,territory,editable,others,entry,onChange,onSubmitt
  const first=React.useRef(true);
  const set=(patch:Partial<api.NamingEntry>)=>onChange({...entry,...patch});
  let hint='The marked places are fixed; you can correct their names below.';
- if(editable)hint=entry.points.length<MAX_POINTS?'Tap the map to mark a junction or landmark, then name it below.':'Up to 12 places can be marked.';
+ if(editable)hint=entry.points.length<MAX_POINTS?'Tap the map to mark a junction or landmark, then name it below.':`Up to ${MAX_POINTS} places can be marked: the card holds no more.`;
  // Autosave: on this device at once, on the server shortly after typing stops.
  React.useEffect(()=>{
   if(first.current){first.current=false;return;}

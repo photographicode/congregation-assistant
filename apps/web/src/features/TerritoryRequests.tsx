@@ -1,7 +1,7 @@
 // Owner dashboard: territory-making requests from the public form, their boundary files, and the next step for each.
 import React from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {Copy,Download,ExternalLink,FileUp,Mail,Phone,Send,Wand2} from 'lucide-react';
+import {Check,Copy,Download,ExternalLink,FileUp,Mail,Phone,Send,Wand2} from 'lucide-react';
 import {Button,Chip,Combobox,Field,Segmented} from '../../../../packages/ui/components';
 import * as api from './territory-api';
 import {plural} from './territory-review-model';
@@ -68,6 +68,8 @@ function RequestCard({r,notify,naming,review}:{r:api.HelpRequest;notify:(m:strin
   await qc.invalidateQueries({queryKey:['tm','help']});
   notify(moved&&['-1','1','4'].includes(stage)?'Request updated. The congregation will get an email.':'Request updated.');
  });
+ // One press: milestone 1 emails the congregation and makes its workspace (server side).
+ const accept=()=>run('accept',async()=>{await api.setHelpStage(r.id,1);await qc.invalidateQueries({queryKey:['tm','help']});await qc.invalidateQueries({queryKey:['tm','request-ws']});notify('Accepted. The congregation is emailed and its workspace is made.');});
  const copyTrack=()=>{if(r.track_token)void navigator.clipboard.writeText(api.trackLink(r.track_token)).then(()=>notify('Tracking link copied.'),()=>notify('Copy failed.'));};
  const download=(f:api.HelpRequest['files'][number])=>run('dl'+f.id,async()=>{const got=await api.helpRequestFile(f.id);save(got.name,fromBase64(got.data),got.kind);});
  const generate=(f:api.HelpRequest['files'][number])=>run('gen'+f.id,async()=>{
@@ -86,6 +88,7 @@ function RequestCard({r,notify,naming,review}:{r:api.HelpRequest;notify:(m:strin
    {r.phone&&<a href={`tel:${r.phone.replace(/[^\d+]/g,'')}`}><Phone aria-hidden="true"/>{r.phone}</a>}</p>
   {tags.length>0&&<p className="tm-chips">{tags.map(t=><Chip key={t} tone="default">{t}</Chip>)}</p>}
   {text&&<p className="tm-request-details">{text}</p>}
+  <AcceptRow show={r.status==='new'} busy={busy} onAccept={()=>void accept()}/>
   {r.files.length>0?<ul className="tm-request-files" aria-label={'Boundary files'}>{r.files.map(f=><li key={f.id}>
    <FileUp aria-hidden="true"/><span>{f.name}</span><small className="muted">{kb(f.size)}</small>
    <Button busy={busy==='gen'+f.id} disabled={!!busy} onClick={()=>void generate(f)}><Wand2/>{'Open in generator'}</Button>
@@ -94,13 +97,28 @@ function RequestCard({r,notify,naming,review}:{r:api.HelpRequest;notify:(m:strin
   {naming&&<NamingRow naming={naming} notify={notify}/>}
   <ReviewRow request={r.id} status={r.status} review={review} notify={notify}/>
   <div className="tm-request-edit">
-   <Combobox label={'Milestone'} value={stage} options={STAGES} onChange={v=>setStage(STAGES.some(s=>s.value===v)?v:'0')}/>
+   <MilestoneEdit saved={stageOf(r)} stage={stage} onStage={setStage}/>
    <Field label={'Private note'} hint={'Only owners see this.'}>{p=><textarea {...p} rows={2} maxLength={NOTE_MAX} value={note} onChange={e=>setNote(e.target.value)}/>}</Field>
   </div>
   {error&&<p role="alert" className="error">{error}</p>}
-  <p className="muted">{'Moving to Accepted, Ready for use or Declined emails the congregation once, with their tracking link.'}</p>
   <div className="actions"><Button className="primary" disabled={!dirty||!!busy} busy={busy==='save'} onClick={()=>void update()}>{'Save'}</Button>{r.track_token&&<Button onClick={copyTrack}><Copy/>{'Copy tracking link'}</Button>}</div>
  </article>;
+}
+
+/** A new request: accept it in one press. */
+function AcceptRow({show,busy,onAccept}:{show:boolean;busy:string;onAccept:()=>void}){
+ if(!show)return null;
+ return <div className="actions"><Button className="primary" busy={busy==='accept'} disabled={!!busy} onClick={onAccept}><Check/>{'Accept'}</Button><span className="muted">{'Emails the congregation and makes its workspace.'}</span></div>;
+}
+/** The milestone moves by itself as the work is done; changing it by hand (or declining) is kept behind a button. */
+function MilestoneEdit({saved,stage,onStage}:{saved:string;stage:string;onStage:(v:string)=>void}){
+ const [open,setOpen]=React.useState(false);
+ return <div className="stack">
+  <p className="muted">{`Milestone: ${STAGES.find(s=>s.value===saved)?.label??''}. It moves by itself: naming link sent → Accepted, cards sent for review → Territories drawn, cards approved → Cards and full map made, full map link saved → Ready for use.`}</p>
+  {open?<><Combobox label={'Milestone'} value={stage} options={STAGES} onChange={v=>onStage(STAGES.some(s=>s.value===v)?v:'0')}/>
+   <p className="muted">{'Moving to Accepted, Ready for use or Declined emails the congregation once, with their tracking link. Press Save below.'}</p></>
+  :<div className="actions"><Button onClick={()=>setOpen(true)}>{'Change milestone or decline'}</Button></div>}
+ </div>;
 }
 
 /** How far the congregation has got with naming, its link, and the names sent straight to the generator. */

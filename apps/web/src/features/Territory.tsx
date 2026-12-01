@@ -14,7 +14,7 @@ import {cardJpeg,download,shareLinkOrCopy} from './territory-card';
 import {setPrefs,usePrefs,useTerritoryTheme,type Style,type Theme,type View} from './territory-prefs';
 import {ImportCsv} from './TerritoryImport';
 import {DemoBanner,Outlines,ReportSettings,shareNote} from './TerritorySettingsMore';
-import {generatorUrl,mainAppUrl,signInReturnUrl} from './territory-site';
+import {generatorUrl,mainAppUrl,signInReturnUrl,territoryUrl} from './territory-site';
 import {TerritoryRequests} from './TerritoryRequests';
 import {fromGenerator,GeneratorSync} from './GeneratorSync';
 import {TerritoryOwnerOverview} from './TerritoryOwnerOverview';
@@ -66,7 +66,8 @@ export default function TerritoryApp(){
  useTerritoryTheme(session!==null);
  React.useEffect(()=>{document.title='Territories · Congregation Assistant';if(demo)return;void client.auth.getSession().then(({data})=>setSession(data.session));const {data}=client.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>data.subscription.unsubscribe();},[]);
  if(session===undefined)return <main className="tm tm-center"><Skeleton label={"Opening territories…"}/></main>;
- // Signed-out visitors see the territory landing page; sign-in starts from it.
+ // Signed-out visitors see the territory landing page; sign-in starts from it. ?territory&public shows it to a signed-in owner too (what a guest sees).
+ if(session&&new URLSearchParams(location.search).has('public'))return <TerritoryLanding signIn={()=>location.assign(territoryUrl())}/>;
  if(!session)return <TerritoryLanding signIn={()=>void client.auth.signInWithOAuth({provider:'google',options:{redirectTo:signInReturnUrl()}})}/>;
  return <Workspaces/>;
 }
@@ -107,7 +108,7 @@ function OwnerHome({onSignOut}:{onSignOut:()=>void}){
  return <div className="tm tm-shell">
   <header className="tm-top">
    <div className="tm-title"><span className="tm-mark"><ShieldCheck/></span><div><strong>{'Territory owner'}</strong><small>{'Requests, generator and workspaces'+(demo?' · Fictional demo':'')}</small></div></div>
-   <div className="tm-top-actions">{!standalone()&&<a className="button tm-back" href={mainAppUrl()} aria-label={'Back to Congregation Assistant'}><ArrowLeft/><span>{'Congregation Assistant'}</span></a>}<Button onClick={onSignOut} aria-label={'Sign out'}><LogOut/></Button></div>
+   <div className="tm-top-actions"><a className="button" href={territoryUrl('territory&public')} target="_blank" rel="noreferrer"><ExternalLink/><span>{'View public page'}</span></a>{!standalone()&&<a className="button tm-back" href={mainAppUrl()} aria-label={'Back to Congregation Assistant'}><ArrowLeft/><span>{'Congregation Assistant'}</span></a>}<Button onClick={onSignOut} aria-label={'Sign out'}><LogOut/></Button></div>
   </header>
   <nav className="tm-tabs" aria-label={'Territory owner'}>{OWNER_TABS.map(t=><TabButton key={t.id} tab={t} active={tab===t.id} onClick={()=>setTab(t.id)}/>)}</nav>
   <main className="tm-main">
