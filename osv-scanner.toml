@@ -17,3 +17,8 @@ reason = "glob 10 is dev-only via npm cacache in build tooling; it never receive
 id = "GHSA-fc5q-39xc-vjpf"
 ignoreUntil = 2027-02-14
 reason = "picomatch 2.3.2/4.0.7 is dev-only (Vite, Vitest, knip, stylelint, changesets build tooling); glob patterns come from repository config, never user input, and it is absent from the production SBOM. No patched release exists yet (<=4.0.7 affected)."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-02-28
+reason = "minimatch 9/10 escape() is dev-only (ESLint, typescript-eslint, ts-morph, cyclonedx tooling); patterns come from repository config, never user input, and minimatch is absent from the production SBOM. Latest 9.x/10.x are still affected."
