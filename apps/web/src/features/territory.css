@@ -39,11 +39,11 @@
 :is(.tm,.tm-dialog) .ui-field-hint{margin:0;font-size:var(--fs-2);color:var(--tm-muted)}
 :is(.tm,.tm-dialog) fieldset{border:0;padding:0;margin:0}
 :is(.tm,.tm-dialog) .error{color:var(--tm-danger)}
-:is(.tm,.tm-dialog) .chip{display:inline-flex;align-items:center;border-radius:var(--radius-full);padding:var(--tm-u-3) var(--tm-u-10);font-size:var(--fs-1);font-weight:700;white-space:nowrap;background:var(--tm-bg);box-shadow:var(--tm-press);color:var(--tm-muted)}
-:is(.tm,.tm-dialog) .ui-chip-ok{color:var(--tm-ok)}:is(.tm,.tm-dialog) .ui-chip-warn{color:var(--tm-warn)}:is(.tm,.tm-dialog) .ui-chip-danger{color:var(--tm-danger)}
+:is(.tm,.tm-dialog) .chip{display:inline-flex;align-items:center;border-radius:var(--radius-full);padding:var(--tm-u-3) var(--tm-u-10);font-size:var(--fs-1);font-weight:700;white-space:nowrap;--c:var(--tm-muted);background:color-mix(in srgb,var(--c) 14%,var(--tm-bg));box-shadow:var(--tm-press);color:var(--c)}
+.chip.ui-chip-ok{--c:var(--tm-ok)}.chip.ui-chip-warn{--c:var(--tm-warn)}.chip.ui-chip-danger{--c:var(--tm-danger)}.chip.tm-recent{--c:var(--tm-accent)}
 .tm-center{display:grid;place-items:center;padding:var(--tm-u-24)}
 .tm-login{max-width:480px;width:100%}
-.tm-mark{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:var(--radius-md);box-shadow:var(--tm-raise-s);color:var(--tm-accent);color:var(--tm-bg);background:linear-gradient(140deg,var(--tm-accent),color-mix(in srgb,var(--tm-accent) 60%,var(--tm-s3)))}
+.tm-mark{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:var(--radius-md);box-shadow:var(--tm-raise-s);color:var(--tm-bg);background:linear-gradient(140deg,var(--tm-accent),color-mix(in srgb,var(--tm-accent) 60%,var(--tm-s3)))}
 .tm-top{display:flex;justify-content:space-between;align-items:center;gap:var(--tm-u-16);flex-wrap:wrap;padding:var(--tm-u-20) var(--tm-u-28);padding-top:calc(20px + env(safe-area-inset-top))}
 .tm-title{display:flex;align-items:center;gap:var(--tm-u-14);min-width:0}
 .tm-title strong{display:block;font-size:var(--fs-4)}

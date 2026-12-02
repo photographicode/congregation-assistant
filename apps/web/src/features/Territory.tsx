@@ -182,8 +182,10 @@ function TabPane({tab,ctx,show,filter,setFilter,onAdd}:{tab:Tab;ctx:Ctx;show:(f:
 }
 
 
+/** The status label, tinted in its own muted colour (recently used has its own, not the plain grey of never used). */
+const StatusChip=({s}:{s:Summary})=><span className={`chip ui-chip-${s.overdue?'danger':STATUS_TONE[s.status]} tm-${s.status}`}>{s.overdue?'Overdue':STATUS_LABEL[s.status]}</span>;
 function StatusChips({s,issues}:{s:Summary;issues:number}){
- return <span className="tm-chips"><Chip tone={s.overdue?'danger':STATUS_TONE[s.status]}>{s.overdue?'Overdue':STATUS_LABEL[s.status]}</Chip>{issues>0&&<Chip tone="danger">{issues===1?'1 issue':`${issues} issues`}</Chip>}</span>;
+ return <span className="tm-chips"><StatusChip s={s}/>{issues>0&&<Chip tone="danger">{issues===1?'1 issue':`${issues} issues`}</Chip>}</span>;
 }
 /** Cards or a compact list, as chosen in Settings → Display. */
 function TerritoryList({rows,onOpen}:{rows:Row[];onOpen:(id:string)=>void}){
@@ -280,7 +282,7 @@ function Detail({d,ws,t,refresh,notify,onClose,openTerritory}:Ctx&{t:Territory;o
  return <div className="stack tm-detail">
   <Hero t={t} full={image.data||null}/>
   {t.map_url&&<MapLink url={t.map_url} notify={notify}/>}
-  <div className="tm-chips"><Chip tone={s.overdue?'danger':STATUS_TONE[s.status]}>{s.overdue?'Overdue':STATUS_LABEL[s.status]}</Chip>{s.lastReturned&&<span className="muted">{'Last returned '+fmt(s.lastReturned)}</span>}</div>
+  <div className="tm-chips"><StatusChip s={s}/>{s.lastReturned&&<span className="muted">{'Last returned '+fmt(s.lastReturned)}</span>}</div>
   <NowSection s={s} busy={busy} admin={admin} onReturn={a=>void run(()=>api.saveAssignment(t.id,{id:a.id,publisher:a.publisher,taken:a.taken_on,due:a.due_on,returned:today()}),'Marked returned today.')} onEdit={setRecord}/>
   {t.notes&&<section className="stack"><h3>{'Notes'}</h3><p className="v4-preserve-lines">{t.notes}</p></section>}
   <section className="stack"><h3>{'Reported here'}</h3>
