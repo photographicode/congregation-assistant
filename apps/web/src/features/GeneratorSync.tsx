@@ -9,7 +9,7 @@ import {Button,Combobox,Segmented} from '../../../../packages/ui/components';
 import {demo} from './client';
 import * as api from './territory-api';
 import {generatorUrl} from './territory-site';
-import {sameCongregation} from './territory-review-model';
+import {defaultTarget,firstRequest} from './generator-sync-model';
 
 const LOCAL_GENERATOR='http://localhost:5180',READY='tm-manager-ready',SYNC='tm-sync',PING_MS=1000,NAME_MAX=150,NUMBER_MAX=20,URL_MAX=2000,IMAGE_MAX=1_500_000,THUMB_MAX=150_000,MAX_TERRITORIES=1000,LANDMARK_MAX=80,MAX_POINTS=12;
 const dataImage=(max:number)=>z.string().max(max).regex(/^data:image\/(webp|jpeg|png);base64,/);
@@ -82,9 +82,6 @@ type Workspace={id:string;name:string;role:'admin'|'viewer'};
 // Generator names like "Territory 4" are placeholders, not localities.
 const toNaming=(data:Payload)=>data.territories.map(t=>({number:t.number,geometry:t.boundary,locality:t.name===`Territory ${t.number}`?'':t.name,points:t.landmarks}));
 
-/** The request the generator opened from comes first; else one whose name matches. */
-const firstRequest=(open:{id:string;congregation_name:string}[],data:Payload)=>
- open.find(r=>r.id===data.request)?.id??open.find(r=>data.congregation&&r.congregation_name.toLowerCase().includes(data.congregation.toLowerCase()))?.id??'';
 /** Owners: send the split territories to the congregation, who name each one and mark its junctions on one link. */
 function SendForNaming({data}:{data:Payload}){
  const requests=useQuery({queryKey:['tm','help'],queryFn:api.helpRequests,retry:false});
@@ -112,8 +109,6 @@ function SendForNaming({data}:{data:Payload}){
   {failed&&<p role="alert" className="error">{failed}</p>}
  </section>;
 }
-// No silent fallback: saving overwrites territories by number, so a wrong default would overwrite another congregation.
-const pick=(targets:{value:string;label:string}[],congregation:string)=>targets.find(t=>sameCongregation(t.label,congregation))?.value??(targets.length===1?targets[0]?.value??'':'');
 const describe=(data:Payload)=>`${data.territories.length} territories${data.congregation?' for '+data.congregation:''}: number, name, map link${data.territories.some(t=>t.image)?', card image':''} and outline. Territories already in the workspace are updated by number; their notes and history stay.`;
 function SaveButtons({disabled,busy,save}:{disabled:boolean;busy:boolean;save:(review:boolean)=>void}){
  return <div className="actions">
@@ -152,10 +147,6 @@ async function saveAll(id:string,data:Payload,review:boolean,setProgress:(m:stri
  await api.reviewNamingSet(id,toNaming(data));await api.reviewSend(id);tellNamingToken(await api.reviewNaming(id).catch(()=>null));
  return note+' The admin is emailed to check them.';
 }
-/** The workspace (or new-workspace request) of the request the generator opened from, if it is a target. */
-const ofRequest=(targets:{value:string}[],made:{id:string;request_id:string|null}[],data:Payload)=>!data.request?undefined:
- ['w:'+(made.find(w=>w.request_id===data.request)?.id??''),'r:'+data.request].find(v=>targets.some(t=>t.value===v));
-const defaultTarget=(targets:{value:string;label:string}[],made:{id:string;request_id:string|null}[],data:Payload)=>ofRequest(targets,made,data)??pick(targets,data.congregation);
 /** Saves every territory into the chosen workspace (updated by number when already there), then by default sends the cards
  * to its admin for review. A request without a workspace can be chosen too: its workspace is made on save. */
 function SaveInto({data,workspaces}:{data:Payload;workspaces:Workspace[]}){

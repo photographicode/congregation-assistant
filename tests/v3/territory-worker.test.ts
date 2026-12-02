@@ -58,7 +58,7 @@ describe('generator worker',()=>{
   vi.stubGlobal('fetch',async(url:string)=>{seen.push(url);return new Response('<html></html>',{status:200,headers:{'Content-Type':'text/html','Cross-Origin-Opener-Policy':'same-origin'}});});
   const res:Response=await generatorWorker.fetch(new Request(G+'/view.html?x=1'));
   expect(seen).toEqual(['https://photographicode.github.io/territory-manager/view.html?x=1']);
-  expect(res.headers.get('Content-Security-Policy')).toContain("connect-src 'self' https://tiles.openfreemap.org");
+  expect(res.headers.get('Content-Security-Policy')).toContain("connect-src 'self' https://ejosykrxjvwrhxfnputo.supabase.co https://tiles.openfreemap.org");
   expect(res.headers.get('Cross-Origin-Opener-Policy')).toBeNull();
   expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
  });

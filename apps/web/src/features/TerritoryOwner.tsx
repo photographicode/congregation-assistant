@@ -6,6 +6,7 @@ import * as api from './territory-api';
 import {demo} from './client';
 import {territoryUrl} from './territory-site';
 import {openLinksInGenerator} from './generator-handoff';
+import {mapJobOpen,mapJobText} from './generator-sync-model';
 
 export function TerritoryOwner({notify}:{notify:(m:string)=>void}){
  const qc=useQueryClient();
@@ -39,9 +40,9 @@ function MapMaker({ws,notify}:{ws:string;notify:(m:string)=>void}){
  const job=useQuery({queryKey:key,queryFn:()=>api.mapJobStatus(ws),refetchInterval:q=>['queued','running'].includes(q.state.data?.state??'')?POLL_MS:false});
  const [busy,setBusy]=React.useState(''),[error,setError]=React.useState('');
  const act=async(name:string,fn:()=>Promise<void>)=>{setBusy(name);setError('');try{await fn();}catch(e){setError((e as Error).message);}finally{setBusy('');}};
- const j=job.data,open=Boolean(j&&['queued','running'].includes(j.state)&&!j.stale);
+ const j=job.data,open=mapJobOpen(j);
  return <div className="stack">
-  {j&&<p className="muted" aria-live="polite">{j.stale?'Your computer has not reported for 10 minutes. Check that it is on and the map runner is running, then press Make missing maps again.':`${j.progress}${j.made?` · ${j.made} with map links`:''}`}</p>}
+  {j&&<p className="muted" aria-live="polite">{mapJobText(j)}</p>}
   <div className="actions">
    <Button busy={busy==='start'} disabled={open||Boolean(busy)} onClick={()=>void act('start',async()=>{qc.setQueryData(key,await api.mapJobStart(ws));})}>{open?'Making maps…':'Make missing maps'}</Button>
    {j?.made?<Button busy={busy==='links'} disabled={Boolean(busy)} onClick={()=>void act('links',async()=>{await openLinksInGenerator(()=>api.mapLinks(ws));notify('Map links sent to the generator.');})}>{'Send map links to the generator'}</Button>:null}
