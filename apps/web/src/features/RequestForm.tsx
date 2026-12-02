@@ -5,7 +5,7 @@ import { Field } from "../../../../packages/ui/Field";
 import { rpc, config } from "./client";
 import { onTerritoryHost, territoryUrl } from "./territory-site";
 import { KIBIBYTE, readRequestFile, type RequestFile } from "./request-files";
-import { AREAS, DRAWN, EMAIL, NEEDS, progressText, requestDetails, SERVICE_NEEDS, sectionState, submitLabel, territoryProblem, type Need } from "./request-form-model";
+import { AREAS, COUNTS, DRAWN, EMAIL, NEEDS, progressText, requestDetails, SERVICE_NEEDS, sectionState, submitLabel, territoryProblem, type Need } from "./request-form-model";
 
 // Public requests that need no sign-in: a new congregation workspace, or territory maps made for a congregation.
 type Kind = "workspace" | "territory";
@@ -45,6 +45,7 @@ export function RequestForm() {
     [files, setFiles] = React.useState<RequestFile[]>([]),
     [fileError, setFileError] = React.useState(""),
     [areas, setAreas] = React.useState<string[]>([]),
+    [count, setCount] = React.useState(""),
     [review, setReview] = React.useState(false);
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -70,7 +71,7 @@ export function RequestForm() {
     setError("");
     const attach = kind === "territory" && files.length > 0;
     try {
-      const territory = { p_name: form.name, p_contact_email: form.email, p_congregation: form.congregation, p_phone: form.phone, p_details: requestDetails(needs, areas, progress, form.details), p_website: form.website };
+      const territory = { p_name: form.name, p_contact_email: form.email, p_congregation: form.congregation, p_phone: form.phone, p_details: requestDetails(needs, areas, { progress, count }, form.details), p_website: form.website };
       let call: [string, Record<string, unknown>] = ["submit_workspace_application", { p_name: form.name, p_contact_email: form.email, p_admin_email: form.admin, p_congregation: form.congregation, p_phone: form.phone, p_authorized: authorized, p_website: form.website }];
       if (kind === "territory") call = ["submit_territory_request", territory];
       if (attach) call = ["submit_territory_request_with_files", { ...territory, p_files: files.map(({ name, data }) => ({ name, data })) }];
@@ -103,7 +104,7 @@ export function RequestForm() {
         <form className="stack" onSubmit={(e) => void submit(e)} aria-busy={busy}>
           <fieldset className="stack" disabled={busy}>
             {kind === "territory" ? (
-              <TerritoryFields form={form} set={set} needs={needs} onNeeds={setNeeds} progress={progress} onProgress={setProgress} files={files} fileError={fileError} onFileError={setFileError} onFiles={setFiles} areas={areas} onAreas={setAreas} review={review} onEdit={(n) => { setReview(false); requestAnimationFrame(() => document.getElementById("rf-section-" + n)?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
+              <TerritoryFields form={form} set={set} needs={needs} onNeeds={setNeeds} progress={progress} onProgress={setProgress} files={files} fileError={fileError} onFileError={setFileError} onFiles={setFiles} areas={areas} onAreas={setAreas} count={count} onCount={setCount} review={review} onEdit={(n) => { setReview(false); requestAnimationFrame(() => document.getElementById("rf-section-" + n)?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
             ) : (
               <>
                 <ContactFields form={form} set={set} />
@@ -180,7 +181,7 @@ function Section({ n, title, done, optional, children }: { n: number; title: str
 }
 
 /** The territory request in four sections, with a bar that stays on screen and counts the required answers. */
-type TerritoryProps = { form: FormState; set: Setter; needs: Need[]; onNeeds: (n: Need[]) => void; progress: number; onProgress: (n: number) => void; files: RequestFile[]; fileError: string; onFileError: (e: string) => void; onFiles: (f: RequestFile[]) => void; areas: string[]; onAreas: (a: string[]) => void; review: boolean; onEdit: (section: number) => void };
+type TerritoryProps = { form: FormState; set: Setter; needs: Need[]; onNeeds: (n: Need[]) => void; progress: number; onProgress: (n: number) => void; files: RequestFile[]; fileError: string; onFileError: (e: string) => void; onFiles: (f: RequestFile[]) => void; areas: string[]; onAreas: (a: string[]) => void; count: string; onCount: (c: string) => void; review: boolean; onEdit: (section: number) => void };
 function TerritoryFields(props: TerritoryProps) {
   const { form, set, needs } = props;
   const answers = [form.name.trim().length >= 2, EMAIL.test(form.email.trim()), form.congregation.trim().length >= 2, needs.length > 0, props.files.length > 0];
@@ -206,17 +207,33 @@ function TerritoryFields(props: TerritoryProps) {
           <input type="checkbox" checked={props.progress >= DRAWN} onChange={(e) => props.onProgress(e.target.checked ? DRAWN : 0)} />
           <span>{"We already have our territories drawn (optional)"}</span>
         </label>
+        {props.progress < DRAWN && <CountPicker value={props.count} onChange={props.onCount} />}
       </Section>
       <Section n={3} title={"Your KML file and your area"} done={answers[4]!}>
         <BoundaryFiles files={props.files} error={props.fileError} onError={props.onFileError} onChange={props.onFiles} />
         <AreaPicker value={props.areas} onChange={props.onAreas} />
-        <Field label={"Anything else? (optional)"} hint={"For example: about 40 territories, roughly 150 houses each, card notes in Malayalam."}>{(p) => <textarea {...p} maxLength={DETAILS_MAX} rows={DETAILS_ROWS} value={form.details} onChange={set("details")} />}</Field>
+        <Field label={"Anything else? (optional)"} hint={"For example: roughly 150 houses each, card notes in Malayalam."}>{(p) => <textarea {...p} maxLength={DETAILS_MAX} rows={DETAILS_ROWS} value={form.details} onChange={set("details")} />}</Field>
       </Section>
       </div>
     </>
   );
 }
 
+
+/** How many territories to make; "Not sure" lets us choose from the houses (about 150 to 250 in each). */
+function CountPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <fieldset className="rf-areas">
+      <legend>{"How many territories do you want? (optional)"}</legend>
+      {["", ...COUNTS].map((c) => (
+        <label key={c} className="rf-chip">
+          <input type="radio" className="sr-only" name="rf-count" checked={value === c} onChange={() => onChange(c)} />
+          <span>{c || "Not sure, you decide"}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 function AreaPicker({ value, onChange }: { value: string[]; onChange: (a: string[]) => void }) {
   return (
@@ -237,7 +254,7 @@ function Review(props: TerritoryProps) {
   const { form, needs } = props;
   const rows: [string, string][] = [
     ["About you", [form.name, form.email, form.congregation, form.phone].filter(Boolean).join(" · ")],
-    ["What you need", [...NEEDS.filter((n) => needs.includes(n.id)).map((n) => n.label), props.progress >= DRAWN ? "territories already drawn" : ""].filter(Boolean).join(", ")],
+    ["What you need", [...NEEDS.filter((n) => needs.includes(n.id)).map((n) => n.label), props.progress >= DRAWN ? "territories already drawn" : props.count && props.count + " territories"].filter(Boolean).join(", ")],
     ["KML file and area", [props.files.map((f) => f.name).join(", "), props.areas.join(", "), form.details.trim()].filter(Boolean).join(" · ")],
   ];
   return (

@@ -30,9 +30,12 @@ export const territoryProblem = (needs: Need[], files: { length: number }) => {
   if (!needs.length) return "Tick at least one thing you need.";
   return files.length ? "" : "Add the KML file from JW Hub. Your congregation secretary can give it to you.";
 };
+// How many territories to make. The automatic draft reads "[Territories: 60+]" and makes that many; "" lets it choose.
+export const COUNTS = ["30+", "60+", "100+", "120+", "150+"];
 /** The request details: labels in brackets first (the owner dashboard shows them as chips), then the free text. */
-export const requestDetails = (needs: Need[], areas: string[], progress: number, text: string) =>
-  `[Needs: ${NEEDS.filter((item) => needs.includes(item.id)).map((item) => item.label).join(", ")}] ${areas.length ? `[Area: ${areas.join(", ")}] ` : ""}[Now: ${progressLabel(progress)}] ${text}`.trim();
+/** `count` is one of COUNTS, or "" to let us choose; it is left out once the territories are drawn. */
+export const requestDetails = (needs: Need[], areas: string[], { progress, count = "" }: { progress: number; count?: string }, text: string) =>
+  `[Needs: ${NEEDS.filter((item) => needs.includes(item.id)).map((item) => item.label).join(", ")}] ${count && progress < DRAWN ? `[Territories: ${count}] ` : ""}${areas.length ? `[Area: ${areas.join(", ")}] ` : ""}[Now: ${progressLabel(progress)}] ${text}`.trim();
 export const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const sectionState = (done: boolean, optional?: boolean) => {
   if (done) return "Done";
