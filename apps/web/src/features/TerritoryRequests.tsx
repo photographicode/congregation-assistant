@@ -5,7 +5,7 @@ import {Check,Copy,Download,ExternalLink,FileUp,Mail,Phone,Send,Wand2} from 'luc
 import {Button,Chip,Combobox,Field,Segmented} from '../../../../packages/ui/components';
 import * as api from './territory-api';
 import {plural} from './territory-review-model';
-import {fromBase64,KIBIBYTE} from './request-files';
+import {draftFirst,draftNote,fileLabel,fromBase64,KIBIBYTE} from './request-files';
 import {openInGenerator,openNamesInGenerator} from './generator-handoff';
 import {MILESTONES} from './territory-model';
 
@@ -89,11 +89,12 @@ function RequestCard({r,notify,naming,review}:{r:api.HelpRequest;notify:(m:strin
   {tags.length>0&&<p className="tm-chips">{tags.map(t=><Chip key={t} tone="default">{t}</Chip>)}</p>}
   {text&&<p className="tm-request-details">{text}</p>}
   <AcceptRow show={r.status==='new'} busy={busy} onAccept={()=>void accept()}/>
-  {r.files.length>0?<ul className="tm-request-files" aria-label={'Boundary files'}>{r.files.map(f=><li key={f.id}>
-   <FileUp aria-hidden="true"/><span>{f.name}</span><small className="muted">{kb(f.size)}</small>
+  {r.files.length>0?<ul className="tm-request-files" aria-label={'Boundary files'}>{draftFirst(r.files).map(f=><li key={f.id}>
+   <FileUp aria-hidden="true"/><span>{fileLabel(f.name)}</span><small className="muted">{kb(f.size)}</small>
    <Button busy={busy==='gen'+f.id} disabled={!!busy} onClick={()=>void generate(f)}><Wand2/>{'Open in generator'}</Button>
    <Button busy={busy==='dl'+f.id} disabled={!!busy} onClick={()=>void download(f)} aria-label={`Download ${f.name}`}><Download/></Button>
   </li>)}</ul>:<p className="muted">{'No boundary file attached.'}</p>}
+  <p className="muted" hidden={!draftNote(r.files)}>{draftNote(r.files)}</p>
   {naming&&<NamingRow naming={naming} notify={notify}/>}
   <ReviewRow request={r.id} status={r.status} review={review} notify={notify}/>
   <div className="tm-request-edit">

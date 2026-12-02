@@ -28,3 +28,14 @@ describe('territory request files',()=>{
   expect(fromBase64('PGttbD4=\n')).toEqual(text('<kml>'));
  });
 });
+
+import {draftFirst,draftNote,fileLabel} from '../../apps/web/src/features/request-files';
+it('the automatic draft comes first, plainly named, with a note until it arrives',()=>{
+ const files=[{name:'boundary.kml'},{name:'auto-draft.kml'}];
+ expect(draftFirst(files).map(f=>f.name)).toEqual(['auto-draft.kml','boundary.kml']);
+ expect(fileLabel('auto-draft.kml')).toMatch(/Automatic draft/);
+ expect(fileLabel('boundary.kml')).toBe('boundary.kml');
+ expect(draftNote([{name:'boundary.kml'}])).toMatch(/on its way/);
+ expect(draftNote(files)).toBe('');
+ expect(draftNote([])).toBe('');
+});

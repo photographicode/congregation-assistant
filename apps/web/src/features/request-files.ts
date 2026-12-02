@@ -53,3 +53,11 @@ export async function readRequestFile(file: File): Promise<RequestFile> {
   if (problem) throw Error(problem);
   return { name: file.name, size: bytes.length, data: toBase64(bytes) };
 }
+
+// The automatic draft is stored with the request as auto-draft.kml. The owner sees it first, under a plain name.
+export const isDraft = (name: string) => name.startsWith("auto-draft");
+export const draftFirst = <T extends { name: string }>(files: T[]) => [...files].sort((a, b) => Number(isDraft(b.name)) - Number(isDraft(a.name)));
+export const fileLabel = (name: string) => (isDraft(name) ? "Automatic draft (open this one)" : name);
+/** What to tell the owner while the draft is not there yet; "" once it is (or when there is no boundary to draft). */
+export const draftNote = (files: { name: string }[]) =>
+  !files.length || files.some((f) => isDraft(f.name)) ? "" : "The automatic draft is on its way. It appears here within about 15 minutes and you are emailed; if it fails, the email says why.";
