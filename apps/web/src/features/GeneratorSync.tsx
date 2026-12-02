@@ -25,6 +25,11 @@ type Payload=z.infer<typeof payloadSchema>;
 // Local development: the generator runs on its own localhost port.
 const trusted=(origin:string)=>origin===new URL(generatorUrl()).origin||/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
 const generatorOrigins=()=>[new URL(generatorUrl()).origin,...(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?[LOCAL_GENERATOR]:[])];
+/** Gives the generator the naming link's token, so it can fetch the congregation's names itself (Cards → Get names). */
+const tellNamingToken=(token:string|null)=>{
+ const opener=window.opener as Window|null;
+ if(opener&&token)for(const origin of generatorOrigins())opener.postMessage({type:'tm-naming-token',token},origin);
+};
 const FLAG='tm-from-generator';
 /** True when the generator opened this page. Kept for this tab, so signing in with Google (which drops the query) does not lose it. */
 export function fromGenerator(){
@@ -93,7 +98,7 @@ function SendForNaming({data}:{data:Payload}){
   if(running.current)return;
   running.current=true;
   setBusy(true);setFailed('');
-  try{const r=await api.createNaming(chosen||null,data.congregation,toNaming(data),editable);
+  try{const r=await api.createNaming(chosen||null,data.congregation,toNaming(data),editable);tellNamingToken(r.token);
    setResult(r.emailed?`Sent. The congregation was emailed this link: ${r.link}`:`Naming link made: ${r.link}`);}
   catch(e){setFailed((e as Error).message);}finally{setBusy(false);running.current=false;}
  }
@@ -144,7 +149,7 @@ async function saveAll(id:string,data:Payload,review:boolean,setProgress:(m:stri
  if(!review)return note;
  // With the outlines and landmarks, so the admin can also check each territory's name and landmarks.
  setProgress('Sending the cards for review…');
- await api.reviewNamingSet(id,toNaming(data));await api.reviewSend(id);
+ await api.reviewNamingSet(id,toNaming(data));await api.reviewSend(id);tellNamingToken(await api.reviewNaming(id).catch(()=>null));
  return note+' The admin is emailed to check them.';
 }
 /** The workspace (or new-workspace request) of the request the generator opened from, if it is a target. */
