@@ -73,7 +73,7 @@ function RequestCard({r,notify,naming,review}:{r:api.HelpRequest;notify:(m:strin
  const copyTrack=()=>{if(r.track_token)void navigator.clipboard.writeText(api.trackLink(r.track_token)).then(()=>notify('Tracking link copied.'),()=>notify('Copy failed.'));};
  const download=(f:api.HelpRequest['files'][number])=>run('dl'+f.id,async()=>{const got=await api.helpRequestFile(f.id);save(got.name,fromBase64(got.data),got.kind);});
  const generate=(f:api.HelpRequest['files'][number])=>run('gen'+f.id,async()=>{
-  await openInGenerator(async()=>{const got=await api.helpRequestFile(f.id);return {name:got.name,congregation:got.congregation,bytes:fromBase64(got.data)};});
+  await openInGenerator(async()=>{const got=await api.helpRequestFile(f.id);return {name:got.name,congregation:got.congregation,bytes:fromBase64(got.data),request:r.id};});
   // Opening the boundary is the start of the work.
   if(r.status==='new'){await api.setHelpRequest(r.id,'in_progress',null);await qc.invalidateQueries({queryKey:['tm','help']});}
   notify(`${f.name} opened in the generator.`);

@@ -2,7 +2,7 @@
 // that opened it; only then is the file sent, and only to the generator's own origin.
 import { generatorUrl } from "./territory-site";
 
-export type Handoff = { name: string; congregation: string; bytes: Uint8Array };
+export type Handoff = { name: string; congregation: string; bytes: Uint8Array; request?: string };
 const READY = "tm-generator-ready";
 const IMPORT = "tm-import";
 const NAMES = "tm-names";
@@ -14,9 +14,10 @@ const WAIT_MS = 60_000;
  * generator never says it is ready.
  */
 export function openInGenerator(load: () => Promise<Handoff>): Promise<void> {
-  return sendToGenerator(load, ({ name, congregation, bytes }) => {
+  return sendToGenerator(load, ({ name, congregation, bytes, request }) => {
     const copy = bytes.slice().buffer;
-    return [{ type: IMPORT, name, congregation, bytes: copy }, [copy]];
+    // The request id comes back with "Send all" and "Send for naming", so the right request is already chosen there.
+    return [{ type: IMPORT, name, congregation, bytes: copy, request }, [copy]];
   });
 }
 

@@ -14,7 +14,7 @@ import {sameCongregation} from './territory-review-model';
 const LOCAL_GENERATOR='http://localhost:5180',READY='tm-manager-ready',SYNC='tm-sync',PING_MS=1000,NAME_MAX=150,NUMBER_MAX=20,URL_MAX=2000,IMAGE_MAX=1_500_000,THUMB_MAX=150_000,MAX_TERRITORIES=1000,LANDMARK_MAX=80,MAX_POINTS=12;
 const dataImage=(max:number)=>z.string().max(max).regex(/^data:image\/(webp|jpeg|png);base64,/);
 const ring=z.array(z.tuple([z.number(),z.number()]).rest(z.number()));
-const payloadSchema=z.object({type:z.literal(SYNC),congregation:z.string().max(NAME_MAX).default(''),territories:z.array(z.object({
+const payloadSchema=z.object({type:z.literal(SYNC),congregation:z.string().max(NAME_MAX).default(''),request:z.uuid().optional(),territories:z.array(z.object({
  number:z.string().trim().min(1).max(NUMBER_MAX),name:z.string().trim().min(1).max(NAME_MAX),mapUrl:z.string().max(URL_MAX).regex(/^https:\/\/\S+$/).or(z.literal('')),
  boundary:z.union([z.object({type:z.literal('Polygon'),coordinates:z.array(ring)}),z.object({type:z.literal('MultiPolygon'),coordinates:z.array(z.array(ring))})]),
  // The card's landmarks, for the naming link; older generators leave them out.
@@ -77,6 +77,9 @@ type Workspace={id:string;name:string;role:'admin'|'viewer'};
 // Generator names like "Territory 4" are placeholders, not localities.
 const toNaming=(data:Payload)=>data.territories.map(t=>({number:t.number,geometry:t.boundary,locality:t.name===`Territory ${t.number}`?'':t.name,points:t.landmarks}));
 
+/** The request the generator opened from comes first; else one whose name matches. */
+const firstRequest=(open:{id:string;congregation_name:string}[],data:Payload)=>
+ open.find(r=>r.id===data.request)?.id??open.find(r=>data.congregation&&r.congregation_name.toLowerCase().includes(data.congregation.toLowerCase()))?.id??'';
 /** Owners: send the split territories to the congregation, who name each one and mark its junctions on one link. */
 function SendForNaming({data}:{data:Payload}){
  const requests=useQuery({queryKey:['tm','help'],queryFn:api.helpRequests,retry:false});
@@ -84,7 +87,7 @@ function SendForNaming({data}:{data:Payload}){
  const [request,setRequest]=React.useState(''),[busy,setBusy]=React.useState(false),[result,setResult]=React.useState(''),[failed,setFailed]=React.useState('');
  const [editable,setEditable]=React.useState(true),running=React.useRef(false);
  if(requests.isError)return null;
- const chosen=request||open.find(r=>data.congregation&&r.congregation_name.toLowerCase().includes(data.congregation.toLowerCase()))?.id||'';
+ const chosen=request||firstRequest(open,data);
  async function send(){
   // A double click must not make (and email) two naming links.
   if(running.current)return;
@@ -119,11 +122,11 @@ function useTargets(workspaces:Workspace[]){
  const requests=useQuery({queryKey:['tm','save-targets'],retry:false,queryFn:async()=>{
   const [all,made]=await Promise.all([api.helpRequests(),api.requestWorkspaces()]);
   const linked=new Set(made.map(w=>w.request_id));
-  return all.filter(r=>r.status!=='declined'&&!linked.has(r.id));
+  return {open:all.filter(r=>r.status!=='declined'&&!linked.has(r.id)),made};
  }});
  const targets=[...workspaces.filter(w=>w.role==='admin').map(w=>({value:'w:'+w.id,label:w.name})),
-  ...(requests.data??[]).map(r=>({value:'r:'+r.id,label:`${r.congregation_name} (new workspace for this request)`}))];
- return {targets,loading:requests.isLoading};
+  ...(requests.data?.open??[]).map(r=>({value:'r:'+r.id,label:`${r.congregation_name} (new workspace for this request)`}))];
+ return {targets,loading:requests.isLoading,made:requests.data?.made??[]};
 }
 /** Saves the territories into the workspace (updated by number when already there), then sends them for review if asked. */
 async function saveAll(id:string,data:Payload,review:boolean,setProgress:(m:string)=>void){
@@ -144,12 +147,16 @@ async function saveAll(id:string,data:Payload,review:boolean,setProgress:(m:stri
  await api.reviewNamingSet(id,toNaming(data));await api.reviewSend(id);
  return note+' The admin is emailed to check them.';
 }
+/** The workspace (or new-workspace request) of the request the generator opened from, if it is a target. */
+const ofRequest=(targets:{value:string}[],made:{id:string;request_id:string|null}[],data:Payload)=>!data.request?undefined:
+ ['w:'+(made.find(w=>w.request_id===data.request)?.id??''),'r:'+data.request].find(v=>targets.some(t=>t.value===v));
+const defaultTarget=(targets:{value:string;label:string}[],made:{id:string;request_id:string|null}[],data:Payload)=>ofRequest(targets,made,data)??pick(targets,data.congregation);
 /** Saves every territory into the chosen workspace (updated by number when already there), then by default sends the cards
  * to its admin for review. A request without a workspace can be chosen too: its workspace is made on save. */
 function SaveInto({data,workspaces}:{data:Payload;workspaces:Workspace[]}){
- const {targets,loading}=useTargets(workspaces);
+ const {targets,loading,made}=useTargets(workspaces);
  const [target,setTarget]=React.useState(''),[progress,setProgress]=React.useState(''),[done,setDone]=React.useState(''),[failed,setFailed]=React.useState(''),[ws,setWs]=React.useState(''),[sent,setSent]=React.useState(false);
- const chosen=target||pick(targets,data.congregation);
+ const chosen=target||defaultTarget(targets,made,data);
  // Set before the first await: a double click must not start a second save (it would fail on "already used" and email twice).
  const running=React.useRef(false);
  async function save(review:boolean){
