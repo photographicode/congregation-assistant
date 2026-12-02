@@ -24,6 +24,10 @@ export type Names = { congregation: string; names: { number: string; locality: s
 /** Opens the generator and gives it the names a congregation wrote for its territories. */
 export const openNamesInGenerator = (load: () => Promise<Names>) => sendToGenerator(load, (n) => [{ type: NAMES, ...n }, []]);
 
+export type Links = { congregation: string | null; links: { number: string; mapUrl: string }[] };
+/** Opens the generator and gives it the workspace's My Maps links, so its QR codes match. */
+export const openLinksInGenerator = (load: () => Promise<Links>) => sendToGenerator(load, (l) => [{ type: "tm-links", links: l.links }, []]);
+
 function sendToGenerator<T>(load: () => Promise<T>, message: (data: T) => [unknown, Transferable[]]): Promise<void> {
   const url = generatorUrl();
   const origin = new URL(url).origin;

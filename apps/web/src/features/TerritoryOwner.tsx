@@ -5,6 +5,7 @@ import {Button,Field} from '../../../../packages/ui/components';
 import * as api from './territory-api';
 import {demo} from './client';
 import {territoryUrl} from './territory-site';
+import {openLinksInGenerator} from './generator-handoff';
 
 export function TerritoryOwner({notify}:{notify:(m:string)=>void}){
  const qc=useQueryClient();
@@ -27,6 +28,24 @@ export function TerritoryOwner({notify}:{notify:(m:string)=>void}){
    <Button type="submit" busy={busy}>{'Create workspace'}</Button>
   </form>
   <h3>{'Workspaces'}</h3>
-  {(data.data?.workspaces||[]).map(w=><article className="list-row" key={w.id}><div><strong>{w.name}</strong><p>{w.admins.join(', ')||'No admin'}{' · '}{w.territories===1?'1 territory':`${w.territories} territories`}</p></div><a className="button" href={territoryUrl(`territory${demo?'&demo':''}&ws=${w.id}`)}>{'Open'}</a></article>)}
+  {(data.data?.workspaces||[]).map(w=><article className="list-row" key={w.id}><div><strong>{w.name}</strong><p>{w.admins.join(', ')||'No admin'}{' · '}{w.territories===1?'1 territory':`${w.territories} territories`}</p>{!demo&&<MapMaker ws={w.id} notify={notify}/>}</div><a className="button" href={territoryUrl(`territory${demo?'&demo':''}&ws=${w.id}`)}>{'Open'}</a></article>)}
  </section>;
+}
+
+const POLL_MS=10_000;
+/** Google My Maps for the territories without a map link, made by map_runner.py on the owner's computer (works from a phone). */
+function MapMaker({ws,notify}:{ws:string;notify:(m:string)=>void}){
+ const qc=useQueryClient(),key=['tm','map-job',ws];
+ const job=useQuery({queryKey:key,queryFn:()=>api.mapJobStatus(ws),refetchInterval:q=>['queued','running'].includes(q.state.data?.state??'')?POLL_MS:false});
+ const [busy,setBusy]=React.useState(''),[error,setError]=React.useState('');
+ const act=async(name:string,fn:()=>Promise<void>)=>{setBusy(name);setError('');try{await fn();}catch(e){setError((e as Error).message);}finally{setBusy('');}};
+ const j=job.data,open=Boolean(j&&['queued','running'].includes(j.state)&&!j.stale);
+ return <div className="stack">
+  {j&&<p className="muted" aria-live="polite">{j.stale?'Your computer has not reported for 10 minutes. Check that it is on and the map runner is running, then press Make missing maps again.':`${j.progress}${j.made?` · ${j.made} with map links`:''}`}</p>}
+  <div className="actions">
+   <Button busy={busy==='start'} disabled={open||Boolean(busy)} onClick={()=>void act('start',async()=>{qc.setQueryData(key,await api.mapJobStart(ws));})}>{open?'Making maps…':'Make missing maps'}</Button>
+   {j?.made?<Button busy={busy==='links'} disabled={Boolean(busy)} onClick={()=>void act('links',async()=>{await openLinksInGenerator(()=>api.mapLinks(ws));notify('Map links sent to the generator.');})}>{'Send map links to the generator'}</Button>:null}
+  </div>
+  {error&&<p role="alert" className="error">{error}</p>}
+ </div>;
 }

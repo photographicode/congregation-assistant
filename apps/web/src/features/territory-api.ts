@@ -300,6 +300,13 @@ export async function requestWorkspaces():Promise<RequestWorkspace[]>{
  if(demo)return [{id:'demo-ws',request_id:'00000000-0000-4000-8000-000000000011',review_state:sample.workspace.review_state??'none',review_round:sample.workspace.review_round??0,cards:sample.territories.length,comments:sample.territories.filter(t=>t.review_comment).length,drive_url:sample.workspace.drive_url??null,full_map_url:sample.workspace.full_map_url??null,full_map_name:null,full_map_at:null}];
  return requestWorkspaceSchema.parse(await rpc('tm_request_workspaces'));
 }
+// ---- My Maps jobs: made on the owner's computer by territory-links/map_runner.py ----
+const mapJobSchema=z.object({id:z.string(),state:z.enum(['queued','running','done','failed']),progress:z.string(),made:z.number(),total:z.number(),updated_at:z.string(),stale:z.boolean()}).nullable();
+/** Owner: queue "make the missing My Maps" for a workspace (returns the open job if one is already queued). */
+export async function mapJobStart(ws:string){if(demo)fail('The demo cannot make maps.');return mapJobSchema.parse(await rpc('tm_map_job_start',{p_ws:ws}));}
+export async function mapJobStatus(ws:string){return demo?null:mapJobSchema.parse(await rpc('tm_map_job_status',{p_ws:ws}));}
+/** Owner: every map link of the workspace, for the generator. */
+export async function mapLinks(ws:string){if(demo)fail('The demo has no map links.');return z.object({congregation:z.string().nullable(),links:z.array(z.object({number:z.string(),mapUrl:z.string()}))}).parse(await rpc('tm_map_links',{p_ws:ws}));}
 /** Owner: the request's workspace (made now if missing; its contact email is the admin). */
 export async function workspaceForRequest(request:string){return demo?'demo-ws':z.string().parse(await rpc('tm_workspace_for_request',{p_request:request}));}
 /** Owner: the congregation's Google Drive folder and full map links. A new full map link emails the admin and makes the request ready for use. */
