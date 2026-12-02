@@ -82,14 +82,17 @@ function SendForNaming({data}:{data:Payload}){
  const requests=useQuery({queryKey:['tm','help'],queryFn:api.helpRequests,retry:false});
  const open=(requests.data||[]).filter(r=>r.status!=='declined');
  const [request,setRequest]=React.useState(''),[busy,setBusy]=React.useState(false),[result,setResult]=React.useState(''),[failed,setFailed]=React.useState('');
- const [editable,setEditable]=React.useState(true);
+ const [editable,setEditable]=React.useState(true),running=React.useRef(false);
  if(requests.isError)return null;
  const chosen=request||open.find(r=>data.congregation&&r.congregation_name.toLowerCase().includes(data.congregation.toLowerCase()))?.id||'';
  async function send(){
+  // A double click must not make (and email) two naming links.
+  if(running.current)return;
+  running.current=true;
   setBusy(true);setFailed('');
   try{const r=await api.createNaming(chosen||null,data.congregation,toNaming(data),editable);
    setResult(r.emailed?`Sent. The congregation was emailed this link: ${r.link}`:`Naming link made: ${r.link}`);}
-  catch(e){setFailed((e as Error).message);}finally{setBusy(false);}
+  catch(e){setFailed((e as Error).message);}finally{setBusy(false);running.current=false;}
  }
  return <section className="stack tm-inset-box" aria-labelledby="send-naming">
   <h2 id="send-naming">{'Or send for naming'}</h2>
@@ -132,7 +135,9 @@ async function saveAll(id:string,data:Payload,review:boolean,setProgress:(m:stri
  }
  setProgress('Saving the outlines…');
  const r=await api.saveBoundaries(id,data.territories.map(t=>({number:t.number,boundary:t.boundary})));
- const note=`${data.territories.length} territories saved${data.territories.some(t=>t.image)?' with their cards':''} and ${r.matched} outlines.`;
+ // Never deleted here (that would lose their history): the owner removes them in the workspace if they are gone.
+ const sent=new Set(data.territories.map(t=>t.number)),left=[...existing.keys()].filter(n=>!sent.has(n));
+ const note=`${data.territories.length} territories saved${data.territories.some(t=>t.image)?' with their cards':''} and ${r.matched} outlines.`+(left.length?` Still in the workspace but not in this send: ${left.join(', ')}. Delete them there if they no longer exist.`:'');
  if(!review)return note;
  // With the outlines and landmarks, so the admin can also check each territory's name and landmarks.
  setProgress('Sending the cards for review…');
@@ -145,14 +150,18 @@ function SaveInto({data,workspaces}:{data:Payload;workspaces:Workspace[]}){
  const {targets,loading}=useTargets(workspaces);
  const [target,setTarget]=React.useState(''),[progress,setProgress]=React.useState(''),[done,setDone]=React.useState(''),[failed,setFailed]=React.useState(''),[ws,setWs]=React.useState(''),[sent,setSent]=React.useState(false);
  const chosen=target||pick(targets,data.congregation);
+ // Set before the first await: a double click must not start a second save (it would fail on "already used" and email twice).
+ const running=React.useRef(false);
  async function save(review:boolean){
-  setFailed('');setDone('');
+  if(running.current)return;
+  running.current=true;
+  setFailed('');setDone('');setProgress('Saving…');
   try{
    const id=chosen.startsWith('r:')?(setProgress('Making the workspace…'),await api.workspaceForRequest(chosen.slice(2))):chosen.slice(2);
    setWs(id);
    setDone(await saveAll(id,data,review,setProgress));setSent(review);
    forget();
-  }catch(e){setFailed((e as Error).message);}finally{setProgress('');}
+  }catch(e){setFailed((e as Error).message);}finally{setProgress('');running.current=false;}
  }
  if(!targets.length)return <p role="alert">{loading?'Finding your workspaces…':'You are not an admin of any workspace. Create the workspace first (Owner → Workspaces), then send again.'}</p>;
  const busy=Boolean(progress);
