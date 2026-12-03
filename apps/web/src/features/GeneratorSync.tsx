@@ -25,11 +25,12 @@ type Payload=z.infer<typeof payloadSchema>;
 // Local development: the generator runs on its own localhost port.
 const trusted=(origin:string)=>origin===new URL(generatorUrl()).origin||/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
 const generatorOrigins=()=>[new URL(generatorUrl()).origin,...(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?[LOCAL_GENERATOR]:[])];
-/** Gives the generator the naming link's token, so it can fetch the congregation's names itself (Cards → Get names). */
-const tellNamingToken=(token:string|null)=>{
+/** Gives the generator a token: the naming link's (Cards → Get names) or the workspace push key (auto-push of changed cards). */
+const tellGenerator=(type:'tm-naming-token'|'tm-push-key',token:string|null)=>{
  const opener=window.opener as Window|null;
- if(opener&&token)for(const origin of generatorOrigins())opener.postMessage({type:'tm-naming-token',token},origin);
+ if(opener&&token)for(const origin of generatorOrigins())opener.postMessage({type,token},origin);
 };
+const tellNamingToken=(token:string|null)=>tellGenerator('tm-naming-token',token);
 const FLAG='tm-from-generator';
 /** True when the generator opened this page. Kept for this tab, so signing in with Google (which drops the query) does not lose it. */
 export function fromGenerator(){
@@ -140,6 +141,8 @@ async function saveAll(id:string,data:Payload,review:boolean,setProgress:(m:stri
  const r=await api.saveBoundaries(id,data.territories.map(t=>({number:t.number,boundary:t.boundary})));
  // Never deleted here (that would lose their history): the owner removes them in the workspace if they are gone.
  const sent=new Set(data.territories.map(t=>t.number)),left=[...existing.keys()].filter(n=>!sent.has(n));
+ // From now on the generator pushes changed cards into this workspace by itself.
+ tellGenerator('tm-push-key',await api.pushLink(id).catch(()=>null));
  const note=`${data.territories.length} territories saved${data.territories.some(t=>t.image)?' with their cards':''} and ${r.matched} outlines.`+(left.length?` Still in the workspace but not in this send: ${left.join(', ')}. Delete them there if they no longer exist.`:'');
  if(!review)return note;
  // With the outlines and landmarks, so the admin can also check each territory's name and landmarks.

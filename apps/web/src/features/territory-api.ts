@@ -288,6 +288,8 @@ export async function reviewNamingSet(ws:string,territories:{number:string;geome
  if(!demo)await rpc('tm_review_naming_set',{p_ws:ws,p_territories:territories,p_landmarks_editable:true});
 }
 /** The admin's naming token while the cards are in review; null otherwise. */
+/** A push key that lets the generator update this workspace's cards by itself; replaces any older key. */
+export async function pushLink(ws:string){return demo?null:z.string().parse(await rpc('tm_push_link',{p_ws:ws}));}
 export async function reviewNaming(ws:string):Promise<string|null>{
  if(demo)return sample.workspace.review_state==='review'||reviewToken?'demo':null;
  if(reviewToken)return z.string().nullable().parse(await rpc('tm_review_link_naming',{p_token:reviewToken}));
