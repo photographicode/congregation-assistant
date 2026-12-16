@@ -8,6 +8,15 @@ Independent, unofficial congregation tools for publisher records, field-service 
 
 The canonical website is [photographicode.github.io/congregation-assistant](https://photographicode.github.io/congregation-assistant/) and the app is at [/app/](https://photographicode.github.io/congregation-assistant/app/). The fictional admin demo is available at [/app/?demo=admin](https://photographicode.github.io/congregation-assistant/app/?demo=admin). `Congregation-Assistant_Public` is retained only as a path-preserving redirect for old links.
 
+## Project at a glance
+
+- **Stack:** TypeScript (about 20,000 lines across `apps/` and `packages/`), React, Vite, Supabase (Postgres with row-level security and RPCs) and a custom PDF engine.
+- **Database:** about 60 additive migrations (41 with matching rollback files), and RPC and row-level-security contracts checked in CI.
+- **Tests:** about 70 unit and integration test files, plus browser, PDF, layout, accessibility, database and security checks in GitHub Actions.
+- **Data:** the demo and all fixtures are fictional. No real records or secrets are in the repository.
+- **How it was built:** the owner directs the product and reviews every release gate, and writes code with an AI coding assistant. Working rules for the assistant are in `AGENTS.md`.
+- **License and terms:** all rights reserved. The code may be viewed and run locally for review only. See `LICENSE`.
+
 ## Run and verify
 
 Node.js 22 or newer is required.
