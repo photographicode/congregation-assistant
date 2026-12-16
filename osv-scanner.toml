@@ -4,6 +4,26 @@
 # GHSA-mrhx-c7xc-m3w5 is fixed by upgrading production Zod to 4.6.7 (fixed >=4.6.6).
 
 [[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-03-15
+reason = "css-what 6.2.2 is dev-only via linkedom/css-select in tests; selectors come from the repository's own test code, never user input, and css-what is absent from the production SBOM. css-select 5 does not accept the fixed css-what 8."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-03-15
+reason = "css-what 6.2.2 is dev-only via linkedom/css-select in tests; it never serializes selectors from untrusted input into a page, and css-what is absent from the production SBOM. css-select 5 does not accept the fixed css-what 8."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-03-15
+reason = "css-what 6.2.2 is dev-only via linkedom/css-select in tests; selector ASTs come from the repository's own test code, never user input, and css-what is absent from the production SBOM. css-select 5 does not accept the fixed css-what 8."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-15
+reason = "glob 10 is dev-only via npm cacache in build tooling; its root and cwd are fixed repository paths without braces, never user input, and glob is absent from the production SBOM. No fixed 10.x release exists."
+
+[[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-01-30
 reason = "minimatch 3/9/10 is dev-only (ESLint, typescript-eslint, ts-morph); patterns come from repository config, never user input. Fix needs minimatch 11, a major its dependents do not yet accept."
