@@ -24,6 +24,29 @@ export function reviewIntro(who:'admin'|'owner'|'viewer',cards:number){
  if(who==='owner')return 'Waiting for the congregation’s admin to check these cards. You see their comments here as they write them.';
  return 'The admin is checking these cards. You can look at them; only an admin can comment or approve.';
 }
+/** Who may do what on the review screen. During the owner's own check (state owner) the owner ticks and writes
+ * edits; during the congregation's review (state review) only its admin does: owners and viewers just look. */
+export function reviewMode(state:string,role:string,owner:boolean){
+ const self=owner&&(state==='owner'||state==='fixing'),who=reviewer(role,owner);
+ const open=state==='review'||(self&&state==='owner');
+ return {self,who,open,admin:who==='admin'||(self&&state==='owner')};
+}
+/** The workspace opens on the review screen: during the congregation's review, and for owners during their own check. */
+export const showsReview=(state:string,owner:boolean)=>['review','changes'].includes(state)||(owner&&['owner','fixing'].includes(state));
+/** The owner's own check before the congregation sees the cards: what the screen says. */
+export function ownerCheckIntro(state:string,cards:number,edits:number){
+ if(state==='fixing')return 'Your edits are being applied. The corrected cards come back here for you to check again; you get an email when they are ready.';
+ return `Check each of the ${cards} cards and their landmarks: tap a card to see it full size. Press "Mark as right", or write the edit under it. `+
+  (edits?`Then press "Apply ${plural(edits,'edit')}".`:'When every card is right, send them to the congregation.');
+}
+/** What the admin must confirm before approving: approval is final, so every box must be ticked. */
+export const FINAL_CHECKS=[
+ 'I checked every card thoroughly: each border, territory name and landmark.',
+ 'I went through the cards with the territory overseer, and they agree.',
+ 'I understand that once I approve, the cards are final: no further edits can be made.',
+] as const;
+/** Approve only with every final check ticked. */
+export const canApprove=(ticked:readonly boolean[])=>ticked.length===FINAL_CHECKS.length&&ticked.every(Boolean);
 export const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 /** The card was saved again after the admin commented on it. */
 export const changedSinceComment=(t:Pick<Territory,'review_comment_at'|'updated_at'>)=>Boolean(t.review_comment_at&&t.updated_at>t.review_comment_at);

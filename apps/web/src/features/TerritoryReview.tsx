@@ -12,7 +12,7 @@ import {download} from './territory-card';
 import {CardPlaceholder} from './CardSketch';
 import {demo} from './client';
 import {SuggestDialog,useReviewNaming} from './ReviewNaming';
-import {changedSinceComment,checkedCard,milestoneState,plural,progressNote,reviewer,reviewIntro,safeFileName} from './territory-review-model';
+import {canApprove,changedSinceComment,checkedCard,FINAL_CHECKS,milestoneState,ownerCheckIntro,plural,progressNote,reviewIntro,reviewMode,safeFileName} from './territory-review-model';
 
 type Ctx={d:WorkspaceData;ws:string;refresh:()=>Promise<unknown>|void;notify:(m:string)=>void};
 const JPEG_Q=0.92,PDF_DPI=200,PT_PER_IN=72,NAME_MAX=60;
@@ -35,31 +35,25 @@ function Progress({d}:{d:WorkspaceData}){
 
 /** Cards in review: every card with its comment; the admin sends comments or approves all. */
 export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
- // Owners count as admins on the server; here they only look, so the congregation's admin decides.
- const who=reviewer(d.role,owner),admin=who==='admin',open=d.workspace.review_state==='review';
+ const {self,admin,open,who}=reviewMode(d.workspace.review_state,d.role,owner);
  // The demo's sample cards have no images; their sketches stand in.
  const cards=[...d.territories].filter(t=>t.has_image||demo).sort(byNumber);
  const comments=cards.filter(t=>t.review_comment).length,checked=cards.filter(checkedCard).length;
- const intro=reviewIntro(who,cards.length);
+ const intro=self?ownerCheckIntro(d.workspace.review_state,cards.length,comments):reviewIntro(who,cards.length);
  const [busy,setBusy]=React.useState(''),[confirm,setConfirm]=React.useState(false),[view,setView]=React.useState<Territory|null>(null),[naming,setNaming]=React.useState('');
  // Names and landmarks, when the cards were sent with their outlines: only the admin, only while in review.
- const named=useReviewNaming(ws,open&&admin).data;
+ const named=useReviewNaming(ws,open&&admin&&!self).data;
  // A comment typed just before "Approve all cards" is saved as the box loses focus: then close the dialog,
  // so the button turns into "Send 1 change" instead of approving the card with a change still asked for.
  React.useEffect(()=>{if(comments)setConfirm(false);},[comments]);
  const act=async(kind:string,fn:()=>Promise<void>,done:string)=>{setBusy(kind);try{await fn();notify(done);await refresh();}catch(e){notify((e as Error).message);}finally{setBusy('');setConfirm(false);}};
  return <div className="stack">
-  <div className="tm-heading"><h1>{'Check your territory cards'}</h1></div>
-  <Progress d={d}/>
+  <div className="tm-heading"><h1>{self?'Your check before the congregation':'Check your territory cards'}</h1></div>
+  {!self&&<Progress d={d}/>}
   <section className="tm-raised stack">
-   {open&&cards.length>0&&<><p><strong>{`${checked} of ${plural(cards.length,'card')} checked`}{comments?` · ${plural(comments,'card')} to change`:''}</strong></p><progress max={cards.length} value={checked+comments} aria-label={'Cards checked'}/></>}
-   {open?<p>{intro}</p>
-    :<p role="status">{`Thank you. We have your ${plural(comments,'comment')} and are correcting the cards. We will email you when they are ready to check again.`}</p>}
-   {/* One way to finish: with changes to make, send them; with none, approve every card. */}
-   {open&&admin&&<div className="actions">{comments
-    ?<Button className="primary" busy={busy==='send'} disabled={Boolean(busy)} onClick={()=>void act('send',()=>api.reviewSubmit(ws),'Changes sent. We will email you when the cards are corrected.')}><Send/>{`Send ${plural(comments,'change')}`}</Button>
-    :<Button className="primary" disabled={Boolean(busy)} onClick={()=>setConfirm(true)}><CheckCheck/>{'Approve all cards'}</Button>}
-   </div>}
+   <Status open={open} self={self} cards={cards.length} checked={checked} comments={comments} intro={intro}/>
+   {open&&admin&&<Finish self={self} comments={comments} busy={busy} onConfirm={()=>setConfirm(true)}
+    act={(kind,fn,done)=>void act(kind,()=>fn(ws),done)}/>}
   </section>
   <div className="tm-grid">{cards.map(t=><ReviewCard key={t.id+(t.review_ok_at??'')} t={t} editable={open&&admin} onView={()=>setView(t)} notify={notify} refresh={refresh}
    named={named?.naming.entries.find(e=>e.number===t.number)} onName={named?()=>setNaming(t.number):undefined}/>)}</div>
@@ -69,11 +63,36 @@ export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
  </div>;
 }
 
+/** How far the check has got, and what to do next (or, after the admin sent changes, that they are being made). */
+function Status({open,self,cards,checked,comments,intro}:{open:boolean;self:boolean;cards:number;checked:number;comments:number;intro:string}){
+ if(!open&&!self)return <p role="status">{`Thank you. We have your ${plural(comments,'comment')} and are correcting the cards. We will email you when they are ready to check again.`}</p>;
+ return <>{open&&cards>0&&<><p><strong>{`${checked} of ${plural(cards,'card')} checked`}{comments?` · ${plural(comments,'card')} to change`:''}</strong></p>
+  <progress max={cards} value={checked+comments} aria-label={'Cards checked'}/></>}
+  <p role={open?undefined:'status'}>{intro}</p></>;
+}
+type Act=(kind:string,fn:(ws:string)=>Promise<void>,done:string)=>void;
+/** One way to finish. The owner's check: apply the edits and check again, or with none send the cards to the congregation.
+ * The admin's review: send the changes, or with none approve every card. */
+function Finish({self,comments,busy,act,onConfirm}:{self:boolean;comments:number;busy:string;act:Act;onConfirm:()=>void}){
+ const go=(kind:string,fn:(ws:string)=>Promise<void>,done:string,label:string)=>
+  <Button className="primary" busy={busy===kind} disabled={Boolean(busy)} onClick={()=>act(kind,fn,done)}><Send/>{label}</Button>;
+ if(self)return <div className="actions">{comments
+  ?go('apply',api.ownerCheckFinish,'Edits sent. The corrected cards come back here for your check.',`Apply ${plural(comments,'edit')}`)
+  :go('send',api.reviewSend,'Cards sent. The admin is emailed to check them.','Send to the congregation for review')}</div>;
+ return <div className="actions">{comments
+  ?go('send',api.reviewSubmit,'Changes sent. We will email you when the cards are corrected.',`Send ${plural(comments,'change')}`)
+  :<Button className="primary" disabled={Boolean(busy)} onClick={onConfirm}><CheckCheck/>{'Approve all cards'}</Button>}</div>;
+}
+
 function ApproveDialog({unchecked,cards,busy,onCancel,onApprove}:{unchecked:number;cards:number;busy:boolean;onCancel:()=>void;onApprove:()=>void}){
+ const [ticked,setTicked]=React.useState<boolean[]>(()=>FINAL_CHECKS.map(()=>false));
  return <Dialog open onClose={onCancel} title={'Approve all cards?'}><div className="tm-dialog stack">
-  <p>{(unchecked?`${plural(unchecked,'card')} not marked as right yet. `:'')+`This finalises all ${cards} cards. Next, we make the full map.`}</p>
+  <p role="alert"><strong>{'Please check very carefully. Once you approve, the cards are final and cannot be changed.'}</strong></p>
+  <p>{(unchecked?`${plural(unchecked,'card')} not marked as right yet. `:'')+`This finalises all ${cards} cards. Next, we make the cards for printing and the full map.`}</p>
+  {FINAL_CHECKS.map((text,i)=><label className="check" key={text}><input type="checkbox" checked={ticked[i]} disabled={busy}
+   onChange={e=>setTicked(all=>all.map((v,j)=>j===i?e.target.checked:v))}/>{text}</label>)}
   <div className="actions"><Button onClick={onCancel}>{'Cancel'}</Button>
-   <Button className="primary" busy={busy} onClick={onApprove}><CheckCheck/>{'Approve all cards'}</Button></div>
+   <Button className="primary" busy={busy} disabled={!canApprove(ticked)} onClick={onApprove}><CheckCheck/>{'Approve all cards'}</Button></div>
  </div></Dialog>;
 }
 

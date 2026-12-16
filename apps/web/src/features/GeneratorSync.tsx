@@ -113,7 +113,7 @@ function SendForNaming({data}:{data:Payload}){
 const describe=(data:Payload)=>`${data.territories.length} territories${data.congregation?' for '+data.congregation:''}: number, name, map link${data.territories.some(t=>t.image)?', card image':''} and outline. Territories already in the workspace are updated by number; their notes and history stay.`;
 function SaveButtons({disabled,busy,save}:{disabled:boolean;busy:boolean;save:(review:boolean)=>void}){
  return <div className="actions">
-  <Button className="primary" disabled={disabled} busy={busy} onClick={()=>save(true)}><Send/>{'Save and send for review'}</Button>
+  <Button className="primary" disabled={disabled} busy={busy} onClick={()=>save(true)}><Send/>{'Save and check the cards'}</Button>
   <Button disabled={disabled} onClick={()=>save(false)}>{'Save only'}</Button>
  </div>;
 }
@@ -146,15 +146,16 @@ async function saveAll(id:string,data:Payload,review:boolean,setProgress:(m:stri
  const note=`${data.territories.length} territories saved${data.territories.some(t=>t.image)?' with their cards':''} and ${r.matched} outlines.`+(left.length?` Still in the workspace but not in this send: ${left.join(', ')}. Delete them there if they no longer exist.`:'');
  if(!review)return note;
  // With the outlines and landmarks, so the admin can also check each territory's name and landmarks.
- setProgress('Sending the cards for review…');
- await api.reviewNamingSet(id,toNaming(data));await api.reviewSend(id);tellNamingToken(await api.reviewNaming(id).catch(()=>null));
- return note+' The admin is emailed to check them.';
+ // The owner checks every card first; the cards go to the congregation from that check.
+ setProgress('Opening the cards for your check…');
+ await api.reviewNamingSet(id,toNaming(data));await api.ownerCheckStart(id);
+ return note+' Open the workspace to check each card, then send them to the congregation from there.';
 }
 /** Saves every territory into the chosen workspace (updated by number when already there), then by default sends the cards
  * to its admin for review. A request without a workspace can be chosen too: its workspace is made on save. */
 function SaveInto({data,workspaces}:{data:Payload;workspaces:Workspace[]}){
  const {targets,loading,made}=useTargets(workspaces);
- const [target,setTarget]=React.useState(''),[progress,setProgress]=React.useState(''),[done,setDone]=React.useState(''),[failed,setFailed]=React.useState(''),[ws,setWs]=React.useState(''),[sent,setSent]=React.useState(false);
+ const [target,setTarget]=React.useState(''),[progress,setProgress]=React.useState(''),[done,setDone]=React.useState(''),[failed,setFailed]=React.useState(''),[ws,setWs]=React.useState('');
  const chosen=target||defaultTarget(targets,made,data);
  // Set before the first await: a double click must not start a second save (it would fail on "already used" and email twice).
  const running=React.useRef(false);
@@ -165,7 +166,7 @@ function SaveInto({data,workspaces}:{data:Payload;workspaces:Workspace[]}){
   try{
    const id=chosen.startsWith('r:')?(setProgress('Making the workspace…'),await api.workspaceForRequest(chosen.slice(2))):chosen.slice(2);
    setWs(id);
-   setDone(await saveAll(id,data,review,setProgress));setSent(review);
+   setDone(await saveAll(id,data,review,setProgress));
    forget();
   }catch(e){setFailed((e as Error).message);}finally{setProgress('');running.current=false;}
  }
@@ -174,7 +175,7 @@ function SaveInto({data,workspaces}:{data:Payload;workspaces:Workspace[]}){
  return <>
   <p>{describe(data)}</p>
   <Combobox label={'Save into workspace'} value={chosen} options={[...(chosen?[]:[{value:'',label:'Choose a workspace'}]),...targets]} onChange={setTarget} disabled={busy||Boolean(done)}/>
-  {done?<><p role="status"><Check aria-hidden="true"/>{done}</p><div className="actions"><a className="button primary" href={`?territory${demo?'&demo':''}&ws=${encodeURIComponent(ws)}`}>{'Open the workspace'}</a>{sent&&<Button onClick={()=>void api.copyReviewLink(ws,setDone)}><Copy/>{'Copy review link'}</Button>}</div></>
+  {done?<><p role="status"><Check aria-hidden="true"/>{done}</p><div className="actions"><a className="button primary" href={`?territory${demo?'&demo':''}&ws=${encodeURIComponent(ws)}`}>{'Open the workspace'}</a></div></>
   :<SaveButtons disabled={!chosen||busy} busy={busy} save={review=>void save(review)}/>}
   {progress&&<p className="muted" aria-live="polite">{progress}</p>}
   {failed&&<p role="alert" className="error">{failed}</p>}

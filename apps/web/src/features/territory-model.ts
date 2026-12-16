@@ -16,7 +16,7 @@ const issueSchema=z.object({id:z.string(),territory_id:z.string(),kind:z.enum(['
 export const workspaceDataSchema=z.object({
  workspace:z.object({id:z.string(),name:z.string(),due_days:z.number(),recent_days:z.number(),report_token:z.string(),report_mode:reportModeSchema.default('issues'),languages:z.array(z.string()).default([]),
   // Card review (none: no review), the request's milestone (null: no request), and the Google Drive folder and full map links.
-  review_state:z.enum(['none','review','changes','approved']).default('none'),review_round:z.number().default(0),
+  review_state:z.enum(['none','owner','fixing','review','changes','approved']).default('none'),review_round:z.number().default(0),
   drive_url:z.string().nullable().default(null),full_map_url:z.string().nullable().default(null),full_map_name:z.string().nullable().default(null),full_map_at:z.string().nullable().default(null),stage:z.number().nullable().default(null)}),
  role:roleSchema,
  members:z.array(z.object({email:z.string(),role:roleSchema})),

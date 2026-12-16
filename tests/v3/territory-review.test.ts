@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {changedSinceComment,checkedCard,milestoneState,plural,progressNote,reviewer,reviewIntro,safeFileName,sameCongregation} from '../../apps/web/src/features/territory-review-model';
+import {canApprove,changedSinceComment,checkedCard,FINAL_CHECKS,milestoneState,ownerCheckIntro,reviewMode,showsReview,plural,progressNote,reviewer,reviewIntro,safeFileName,sameCongregation} from '../../apps/web/src/features/territory-review-model';
 import {workspaceDataSchema} from '../../apps/web/src/features/territory-model';
 
 describe('territory card review',()=>{
@@ -20,6 +20,27 @@ describe('territory card review',()=>{
   expect(reviewIntro('admin',12)).toMatch(/each of the 12 cards/);
   expect(reviewIntro('owner',12)).toMatch(/Waiting for the congregation/);
   expect(reviewIntro('viewer',12)).toMatch(/only an admin can comment/);
+ });
+ it('shows the owner their own check before the congregation sees the cards',()=>{
+  expect(showsReview('owner',true)).toBe(true);
+  expect(showsReview('fixing',true)).toBe(true);
+  expect(showsReview('owner',false)).toBe(false);
+  expect(showsReview('review',false)).toBe(true);
+  expect(showsReview('none',true)).toBe(false);
+  expect(ownerCheckIntro('owner',12,2)).toMatch(/Apply 2 edits/);
+  expect(ownerCheckIntro('owner',12,0)).toMatch(/send them to the congregation/);
+  expect(ownerCheckIntro('fixing',12,2)).toMatch(/being applied/);
+  expect(reviewMode('owner','admin',true)).toEqual({self:true,who:'owner',open:true,admin:true});
+  expect(reviewMode('fixing','admin',true)).toMatchObject({self:true,open:false,admin:false});
+  expect(reviewMode('review','admin',true)).toMatchObject({self:false,open:true,admin:false});
+  expect(reviewMode('review','admin',false)).toMatchObject({self:false,open:true,admin:true});
+ });
+ it('approves only with every final check ticked',()=>{
+  expect(FINAL_CHECKS.some(c=>/territory overseer/.test(c))).toBe(true);
+  expect(FINAL_CHECKS.some(c=>/no further edits/.test(c))).toBe(true);
+  expect(canApprove(FINAL_CHECKS.map(()=>true))).toBe(true);
+  expect(canApprove([true,true,false])).toBe(false);
+  expect(canApprove([])).toBe(false);
  });
  it('marks a card saved again after its comment',()=>{
   expect(changedSinceComment({review_comment_at:'2026-11-17T10:00:00Z',updated_at:'2026-11-17T11:00:00Z'})).toBe(true);

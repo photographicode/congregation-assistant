@@ -278,10 +278,22 @@ export async function reviewMark(territory:string,ok:boolean){
  if(!demo){await rpc('tm_review_mark',{p_territory:territory,p_ok:ok});return;}
  const t=sample.territories.find(x=>x.id===territory);if(t){t.review_ok_at=ok?new Date().toISOString():null;if(ok){t.review_comment='';t.review_comment_at=null;}}
 }
-/** Owner: send the cards in a workspace to its admin for review. */
+/** Owner: send the cards in a workspace to its admin for review (only after the owner's own check). */
 export async function reviewSend(ws:string){
  if(!demo){await rpc('tm_review_send',{p_ws:ws});return;}
  sample.workspace.review_state='review';sample.workspace.review_round=(sample.workspace.review_round??0)+1;
+ for(const t of sample.territories){t.review_comment='';t.review_comment_at=null;t.review_ok_at=null;}
+}
+/** Owner: start checking the cards before the congregation sees them (emails the owners). */
+export async function ownerCheckStart(ws:string){
+ if(!demo){await rpc('tm_owner_check_start',{p_ws:ws});return;}
+ sample.workspace.review_state='owner';
+}
+/** Owner: finish the check with edits; they are applied and the cards come back for another check. */
+export async function ownerCheckFinish(ws:string){
+ if(!demo){await rpc('tm_owner_check_finish',{p_ws:ws});return;}
+ if(!sample.territories.some(t=>t.review_comment))fail('Write an edit under the cards that need one, or send the cards for review');
+ sample.workspace.review_state='fixing';
 }
 /** Owner: with the cards sent for review, the territories the admin may name (outline, locality, landmarks). */
 export async function reviewNamingSet(ws:string,territories:{number:string;geometry:unknown;locality?:string;points?:NamingPoint[]}[]){
@@ -295,7 +307,7 @@ export async function reviewNaming(ws:string):Promise<string|null>{
  if(reviewToken)return z.string().nullable().parse(await rpc('tm_review_link_naming',{p_token:reviewToken}));
  return z.string().nullable().parse(await rpc('tm_review_naming',{p_ws:ws}));
 }
-const requestWorkspaceSchema=z.array(z.object({id:z.string(),request_id:z.string(),review_state:z.enum(['none','review','changes','approved']),review_round:z.number(),cards:z.number(),comments:z.number(),drive_url:z.string().nullable().default(null),full_map_url:z.string().nullable().default(null),full_map_name:z.string().nullable(),full_map_at:z.string().nullable()}));
+const requestWorkspaceSchema=z.array(z.object({id:z.string(),request_id:z.string(),review_state:z.enum(['none','owner','fixing','review','changes','approved']),review_round:z.number(),cards:z.number(),comments:z.number(),drive_url:z.string().nullable().default(null),full_map_url:z.string().nullable().default(null),full_map_name:z.string().nullable(),full_map_at:z.string().nullable()}));
 export type RequestWorkspace=z.infer<typeof requestWorkspaceSchema>[number];
 /** Owner: each request's workspace and how far its review has got. */
 export async function requestWorkspaces():Promise<RequestWorkspace[]>{

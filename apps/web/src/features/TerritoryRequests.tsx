@@ -142,7 +142,7 @@ function NamingRow({naming,notify}:{naming:api.NamingSummary;notify:(m:string)=>
  </div>;
 }
 
-const REVIEW_TEXT:Record<api.RequestWorkspace['review_state'],string>={none:'Cards not sent for review yet',review:'Waiting for the admin to check the cards',changes:'The admin asked for changes',approved:'Cards approved'};
+const REVIEW_TEXT:Record<api.RequestWorkspace['review_state'],string>={none:'Cards not checked yet',owner:'Waiting for your check',fixing:'Your edits are being applied',review:'Waiting for the admin to check the cards',changes:'The admin asked for changes',approved:'Cards approved'};
 /** The request's workspace: send its cards for review, see the admin's answer, and upload the full map. */
 function ReviewRow({request,status,review,notify}:{request:string;status:string;review?:api.RequestWorkspace|null;notify:(m:string)=>void}){
  const run=useRun(notify);
@@ -150,14 +150,15 @@ function ReviewRow({request,status,review,notify}:{request:string;status:string;
  if(review===undefined||status==='new'||status==='declined')return null;
  if(!review)return <div className="tm-inset-box stack"><p>{'No workspace yet for this request.'}</p>
   <div className="actions"><Button busy={run.busy==='make'} onClick={()=>void run.go('make',()=>api.workspaceForRequest(request),'Workspace made. Its admin is the contact email.')}>{'Make its workspace'}</Button></div></div>;
- const resend=review.review_state==='none'||review.review_state==='changes';
+ // The owner checks every card first; the cards go to the congregation from that check.
+ const recheck=['none','changes','fixing'].includes(review.review_state);
  return <div className="tm-inset-box stack">
   <p><strong>{REVIEW_TEXT[review.review_state]}</strong>{review.review_round>1?` · round ${review.review_round}`:''}</p>
   <p className="muted">{plural(review.cards,'card')+' in the workspace'+(review.comments?` · ${plural(review.comments,'comment')} to fix (also emailed to you)`:'')}</p>
   <div className="actions">
    <a className="button" href={`?territory&ws=${encodeURIComponent(review.id)}`}><ExternalLink/>{'Open the workspace'}</a>
-   {resend&&<Button className="primary" busy={run.busy==='send'} disabled={!review.cards} onClick={()=>void run.go('send',()=>api.reviewSend(review.id),'Cards sent. The admin is emailed to check them.')}><Send/>{review.review_round?'Send corrected cards':'Send cards for review'}</Button>}
-   {review.review_state!=='none'&&<Button onClick={()=>void api.copyReviewLink(review.id,notify)}><Copy/>{'Copy review link'}</Button>}
+   {recheck&&<Button className="primary" busy={run.busy==='check'} disabled={!review.cards} onClick={()=>void run.go('check',()=>api.ownerCheckStart(review.id),'Ready for your check. Open the workspace to check each card.')}><Send/>{review.review_state==='none'?'Check the cards':'Check the corrected cards'}</Button>}
+   {review.review_round>0&&<Button onClick={()=>void api.copyReviewLink(review.id,notify)}><Copy/>{'Copy review link'}</Button>}
   </div>
   <DriveLinks review={review} run={run}/>
  </div>;

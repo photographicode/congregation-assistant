@@ -21,6 +21,7 @@ import {TerritoryOwnerOverview} from './TerritoryOwnerOverview';
 import {TerritoryOwner} from './TerritoryOwner';
 import {TerritoryLanding} from './TerritoryLanding';
 import {ReadyPanels,ReviewScreen} from './TerritoryReview';
+import {showsReview} from './territory-review-model';
 import {CardPlaceholder} from './CardSketch';
 import {InstallBanner,InstallTerritories,standalone,useTerritoryInstallable} from './TerritoryInstall';
 import './territory.css';
@@ -159,7 +160,7 @@ function Manager({ws,owner,onSwitch,onSignOut}:{ws:string;owner:boolean;onSwitch
  const ctx={d,ws,refresh,notify:setNotice,openTerritory:setOpen};
  const current=d.territories.find(t=>t.id===open);
  // Cards sent for review (or sent back with comments): the workspace opens on the review screen until approved.
- const reviewing=['review','changes'].includes(d.workspace.review_state);
+ const reviewing=showsReview(d.workspace.review_state,owner);
  return <div className="tm tm-shell">
   <Header d={d} onSwitch={onSwitch} onSignOut={onSignOut}/>
   {!reviewing&&<nav className="tm-tabs" aria-label={"Territory manager"}>{TABS.filter(t=>owner||t.id!=='owner').map(t=><TabButton key={t.id} tab={t} active={tab===t.id} onClick={()=>setTab(t.id)}/>)}</nav>}
