@@ -4,7 +4,7 @@
 import React from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {Check,CheckCheck,ChevronLeft,ChevronRight,Download,FileText,FolderOpen,Map as MapIcon,MapPin,Send} from 'lucide-react';
-import {Button,Chip,Field,Select} from '../../../../packages/ui/components';
+import {Button,Chip,Combobox,Field} from '../../../../packages/ui/components';
 import {Dialog} from '../../../../packages/ui/Dialog';
 import * as api from './territory-api';
 import {byNumber,MILESTONES,type Territory,type WorkspaceData} from './territory-model';
@@ -177,7 +177,7 @@ function CardViewer({cards,at,onAt,onClose,editable,notify,refresh}:ViewerProps)
    <div className="stack">
     <div className="actions" ref={centred}>
      <Button disabled={at===0} onClick={()=>go(-1)} aria-label={'Previous card'}><ChevronLeft/></Button>
-     <Select label={'Go to card'} value={String(at)} options={cards.map(cardOption)} onChange={v=>onAt(Number(v))}/>
+     <Combobox label={'Go to card'} value={String(at)} options={cards.map(cardOption)} onChange={v=>onAt(Number(v))}/>
      <Button disabled={at===cards.length-1} onClick={()=>go(1)} aria-label={'Next card'}><ChevronRight/></Button>
     </div>
     {editable&&<div className="actions" ref={topped}><Tick t={t} editable notify={notify} refresh={refresh} onMarked={()=>go(1)}/><Comment key={t.id} t={t} notify={notify} refresh={refresh}/></div>}
