@@ -62,3 +62,31 @@ export function sameCongregation(label:string,congregation:string){
  const a=core(label),b=core(congregation);
  return Boolean(a&&b)&&(a===b||a.startsWith(b+' ')||b.startsWith(a+' '));
 }
+
+/** A suggested merge rides at the start of a card's comment, so it needs no column of its own. */
+const MERGE=/^Merge with territory (\S+)\.\s*/;
+/** The neighbour a comment asks to merge with ('' for none) and the rest of the comment. */
+export function mergeOf(comment:string){const m=MERGE.exec(comment);return {with:m?.[1]??'',text:m?comment.slice(m[0].length):comment};}
+/** The comment saved for a merge choice and the reviewer's own words. */
+export const withMerge=(to:string,text:string)=>(to?`Merge with territory ${to}. `:'')+text.trim();
+
+/** Corner points are compared to 6 decimals of a degree, about 10 cm. */
+const DIGITS=6;
+/** Which territories touch: outlines that share two or more corner points (the generator cuts both along one road). */
+export function neighboursOf(outlines:{number:string;boundary:unknown}[]){
+ const points=(g:unknown,out:Set<string>)=>{
+  if(Array.isArray(g)&&typeof g[0]==='number'&&typeof g[1]==='number')out.add(`${g[0].toFixed(DIGITS)},${g[1].toFixed(DIGITS)}`);
+  else if(Array.isArray(g))for(const x of g)points(x,out);
+  else if(g&&typeof g==='object'&&'coordinates' in g)points((g as {coordinates:unknown}).coordinates,out);
+  return out;
+ };
+ const sets=outlines.map(o=>points(o.boundary,new Set()));
+ const near=new Map<string,string[]>(outlines.map(o=>[o.number,[]]));
+ outlines.forEach((a,i)=>outlines.slice(i+1).forEach((b,k)=>{
+  let shared=0;
+  for(const p of sets[i]!)if(sets[i+1+k]!.has(p)&&++shared>=2)break;
+  if(shared>=2){near.get(a.number)!.push(b.number);near.get(b.number)!.push(a.number);}
+ }));
+ for(const list of near.values())list.sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
+ return near;
+}

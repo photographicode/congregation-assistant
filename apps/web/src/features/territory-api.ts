@@ -253,6 +253,13 @@ async function reviewLink(ws:string){return demo?`${territoryUrl('territory-revi
 export async function copyReviewLink(ws:string,notify:(m:string)=>void){
  try{await navigator.clipboard.writeText(await reviewLink(ws));notify('Review link copied. Share it only with the congregation’s admin.');}catch(e){notify((e as Error).message||'Copy failed.');}
 }
+const outlineSchema=z.array(z.object({number:z.string(),boundary:z.unknown()}));
+/** The territories' outlines, to offer only neighbours in the review's "merge with" list (none in the demo). */
+export async function reviewOutlines(ws:string){
+ if(demo)return [];
+ if(reviewToken)return outlineSchema.parse(await rpc('tm_review_link_outlines',{p_token:reviewToken}));
+ return outlineSchema.parse(await rpc('tm_review_outlines',{p_ws:ws}));
+}
 /** Admin: a comment on one card while in review ('' removes it). */
 export async function reviewComment(territory:string,comment:string){
  if(reviewToken&&!demo){await rpc('tm_review_link_comment',{p_token:reviewToken,p_territory:territory,p_comment:comment});return;}

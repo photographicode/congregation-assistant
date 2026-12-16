@@ -12,7 +12,7 @@ import {download} from './territory-card';
 import {CardPlaceholder} from './CardSketch';
 import {demo} from './client';
 import {SuggestDialog,useReviewNaming} from './ReviewNaming';
-import {canApprove,changedSinceComment,checkedCard,FINAL_CHECKS,milestoneState,ownerCheckIntro,plural,progressNote,reviewIntro,reviewMode,safeFileName} from './territory-review-model';
+import {canApprove,changedSinceComment,checkedCard,FINAL_CHECKS,mergeOf,milestoneState,neighboursOf,ownerCheckIntro,plural,progressNote,reviewIntro,reviewMode,safeFileName,withMerge} from './territory-review-model';
 
 type Ctx={d:WorkspaceData;ws:string;refresh:()=>Promise<unknown>|void;notify:(m:string)=>void};
 const JPEG_Q=0.92,PDF_DPI=200,PT_PER_IN=72,NAME_MAX=60;
@@ -34,15 +34,20 @@ function Progress({d}:{d:WorkspaceData}){
 }
 
 /** Cards in review: every card with its comment; the admin sends comments or approves all. */
+const NO_NEIGHBOURS=new Map<string,string[]>();
+const useNeighbours=(ws:string,on:boolean)=>useQuery({queryKey:['tm','outlines',ws],enabled:on,staleTime:Infinity,queryFn:async()=>neighboursOf(await api.reviewOutlines(ws))}).data??NO_NEIGHBOURS;
 export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
  const {self,admin,open,who}=reviewMode(d.workspace.review_state,d.role,owner);
+ const editing=open&&admin;
  // The demo's sample cards have no images; their sketches stand in.
  const cards=[...d.territories].filter(t=>t.has_image||demo).sort(byNumber);
  const comments=cards.filter(t=>t.review_comment).length,checked=cards.filter(checkedCard).length;
  const intro=self?ownerCheckIntro(d.workspace.review_state,cards.length,comments):reviewIntro(who,cards.length);
  const [busy,setBusy]=React.useState(''),[confirm,setConfirm]=React.useState(false),[view,setView]=React.useState<number|null>(null),[naming,setNaming]=React.useState('');
  // Names and landmarks, when the cards were sent with their outlines: only the admin, only while in review.
- const named=useReviewNaming(ws,open&&admin&&!self).data;
+ const named=useReviewNaming(ws,editing&&!self).data;
+ // Who touches whom, so "merge with" offers only neighbours.
+ const near=useNeighbours(ws,editing);
  // A comment typed just before "Approve all cards" is saved as the box loses focus: then close the dialog,
  // so the button turns into "Send 1 change" instead of approving the card with a change still asked for.
  React.useEffect(()=>{if(comments)setConfirm(false);},[comments]);
@@ -52,13 +57,13 @@ export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
   {!self&&<Progress d={d}/>}
   <section className="tm-raised stack">
    <Status open={open} self={self} cards={cards.length} checked={checked} comments={comments} intro={intro}/>
-   {open&&admin&&<Finish self={self} comments={comments} busy={busy} onConfirm={()=>setConfirm(true)}
+   {editing&&<Finish self={self} comments={comments} busy={busy} onConfirm={()=>setConfirm(true)}
     act={(kind,fn,done)=>void act(kind,()=>fn(ws),done)}/>}
   </section>
-  <div className="tm-grid">{cards.map((t,i)=><ReviewCard key={t.id+(t.review_ok_at??'')+t.review_comment} t={t} editable={open&&admin} onView={()=>setView(i)} notify={notify} refresh={refresh}
+  <div className="tm-grid">{cards.map((t,i)=><ReviewCard key={t.id+(t.review_ok_at??'')+t.review_comment} t={t} editable={editing} onView={()=>setView(i)} notify={notify} refresh={refresh} neighbours={near.get(t.number)}
    named={named?.naming.entries.find(e=>e.number===t.number)} onName={named?()=>setNaming(t.number):undefined}/>)}</div>
   {confirm&&<ApproveDialog unchecked={cards.length-checked} cards={cards.length} busy={busy==='approve'} onCancel={()=>setConfirm(false)} onApprove={()=>void act('approve',()=>api.reviewApprove(ws),'All cards approved. Thank you!')}/>}
-  {view!==null&&<CardViewer cards={cards} at={view} onAt={setView} onClose={()=>setView(null)} editable={open&&admin} notify={notify} refresh={refresh}/>}
+  {view!==null&&<CardViewer cards={cards} at={view} onAt={setView} onClose={()=>setView(null)} editable={editing} notify={notify} refresh={refresh} near={near}/>}
   {naming&&<SuggestDialog ws={ws} number={naming} onClose={()=>setNaming('')}/>}
  </div>;
 }
@@ -96,8 +101,8 @@ function ApproveDialog({unchecked,cards,busy,onCancel,onApprove}:{unchecked:numb
  </div></Dialog>;
 }
 
-type CardProps={t:Territory;editable:boolean;onView:()=>void;notify:(m:string)=>void;refresh:Ctx['refresh'];named?:api.NamingEntry;onName?:()=>void};
-function ReviewCard({t,editable,onView,notify,refresh,named,onName}:CardProps){
+type CardProps={t:Territory;editable:boolean;onView:()=>void;notify:(m:string)=>void;refresh:Ctx['refresh'];named?:api.NamingEntry;onName?:()=>void;neighbours?:string[]};
+function ReviewCard({t,editable,onView,notify,refresh,named,onName,neighbours}:CardProps){
  const changed=changedSinceComment(t);
  // The card itself: its thumbnail, or the full card when no thumbnail was saved.
  const full=useQuery({queryKey:['tm','image',t.id,t.updated_at],enabled:!t.thumb&&t.has_image,queryFn:()=>api.territoryImage(t.id)});
@@ -108,7 +113,7 @@ function ReviewCard({t,editable,onView,notify,refresh,named,onName}:CardProps){
   <span className="tm-card-body stack"><strong>{t.name}</strong>
    {changed&&<Chip tone="ok">{'Changed since your comment'}</Chip>}
    <Tick t={t} editable={editable} notify={notify} refresh={refresh}/>
-   {editable?<Comment t={t} notify={notify} refresh={refresh}/>
+   {editable?<Comment t={t} notify={notify} refresh={refresh} neighbours={neighbours}/>
     :t.review_comment&&<p><small className="muted">{'Your comment: '}</small>{t.review_comment}</p>}
    {onName&&<Naming named={named} onName={onName}/>}
   </span>
@@ -116,11 +121,15 @@ function ReviewCard({t,editable,onView,notify,refresh,named,onName}:CardProps){
 }
 
 /** What should change on a card; saved as the box loses focus. */
-function Comment({t,notify,refresh}:Pick<CardProps,'t'|'notify'|'refresh'>){
- const [text,setText]=React.useState(t.review_comment),[saved,setSaved]=React.useState(t.review_comment);
- const save=async()=>{if(text.trim()===saved.trim())return;try{await api.reviewComment(t.id,text);setSaved(text);await refresh();}catch(e){notify((e as Error).message);}};
- return <div ref={stretch}><Field label={'Comment (optional)'}>{p=><textarea {...p} ref={stretch} className="tm-inset" rows={2} maxLength={1000} placeholder={'What should change on this card?'}
-  value={text} onChange={e=>setText(e.target.value)} onBlur={()=>void save()}/>}</Field></div>;
+/** A neighbour to merge with (owner, 2026-12-17: "if they feel it's small"), then what else should change. */
+function Comment({t,notify,refresh,neighbours=[]}:Pick<CardProps,'t'|'notify'|'refresh'|'neighbours'>){
+ const first=mergeOf(t.review_comment);
+ const [text,setText]=React.useState(first.text),[merge,setMerge]=React.useState(first.with),[saved,setSaved]=React.useState(t.review_comment.trim());
+ const save=async(to:string,words:string)=>{const next=withMerge(to,words);if(next===saved)return;try{await api.reviewComment(t.id,next);setSaved(next);await refresh();}catch(e){notify((e as Error).message);}};
+ const options=[{value:'',label:'No merge'},...neighbours.map(n=>({value:n,label:`Territory ${n}`}))];
+ return <div ref={stretch} className="stack">{neighbours.length>0&&<Combobox label={'Merge with a neighbour (optional)'} value={merge} options={options}
+  onChange={v=>{setMerge(v);void save(v,text);}}/>}<Field label={'Comment (optional)'}>{p=><textarea {...p} ref={stretch} className="tm-inset" rows={2} maxLength={1000} placeholder={'What should change on this card?'}
+  value={text} onChange={e=>setText(e.target.value)} onBlur={()=>void save(merge,text)}/>}</Field></div>;
 }
 
 /** The admin's tick: this card is right. A tick clears the card's comment; a comment clears the tick. */
@@ -154,10 +163,10 @@ const cardOption=(c:Territory,i:number)=>{
  const mark=checkedCard(c)?' · checked':'';
  return {value:String(i),label:`${c.number} · ${c.name}${c.review_comment?' · edit asked':mark}`};
 };
-type ViewerProps={cards:Territory[];at:number;onAt:(i:number)=>void;onClose:()=>void;editable:boolean;notify:Ctx['notify'];refresh:Ctx['refresh']};
+type ViewerProps={cards:Territory[];at:number;onAt:(i:number)=>void;onClose:()=>void;editable:boolean;notify:Ctx['notify'];refresh:Ctx['refresh'];near?:Map<string,string[]>};
 /** One card at a time, fitted to the window. The arrows, the arrow keys, a swipe or the list move between cards;
  * the check and the comment sit under the card, and "Mark as right" moves on to the next one. */
-function CardViewer({cards,at,onAt,onClose,editable,notify,refresh}:ViewerProps){
+function CardViewer({cards,at,onAt,onClose,editable,notify,refresh,near}:ViewerProps){
  const t=cards[Math.min(at,cards.length-1)]!,qc=useQueryClient(),swipe=React.useRef<number|null>(null);
  const go=React.useCallback((step:number)=>onAt(Math.min(cards.length-1,Math.max(0,at+step))),[at,cards.length,onAt]);
  const image=useQuery({queryKey:['tm','image',t.id,t.updated_at],queryFn:()=>api.territoryImage(t.id)});
@@ -180,7 +189,7 @@ function CardViewer({cards,at,onAt,onClose,editable,notify,refresh}:ViewerProps)
      <Combobox label={'Go to card'} value={String(at)} options={cards.map(cardOption)} onChange={v=>onAt(Number(v))}/>
      <Button disabled={at===cards.length-1} onClick={()=>go(1)} aria-label={'Next card'}><ChevronRight/></Button>
     </div>
-    {editable&&<div className="actions" ref={topped}><Tick t={t} editable notify={notify} refresh={refresh} onMarked={()=>go(1)}/><Comment key={t.id} t={t} notify={notify} refresh={refresh}/></div>}
+    {editable&&<div className="actions" ref={topped}><Tick t={t} editable notify={notify} refresh={refresh} onMarked={()=>go(1)}/><Comment key={t.id} t={t} notify={notify} refresh={refresh} neighbours={near?.get(t.number)}/></div>}
    </div>
   </div>
  </Dialog>;
