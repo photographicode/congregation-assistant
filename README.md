@@ -15,7 +15,7 @@ The canonical website is [photographicode.github.io/congregation-assistant](http
 - **Tests:** about 70 unit and integration test files, plus browser, PDF, layout, accessibility, database and security checks in GitHub Actions.
 - **Data:** the demo and all fixtures are fictional. No real records or secrets are in the repository.
 - **How it was built:** the owner directs the product and reviews every release gate, and writes code with an AI coding assistant. Working rules for the assistant are in `AGENTS.md`.
-- **License:** all rights reserved, see `LICENSE`.
+- **License and terms:** all rights reserved. The code may be viewed and run locally for review only. See `LICENSE`.
 
 ## Run and verify
 
