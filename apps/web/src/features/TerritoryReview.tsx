@@ -2,9 +2,9 @@
 // follow the milestones, then download every card (one PDF, or JPEG/PNG images in a ZIP file) and the full map.
 // While the cards are in review the workspace opens on this screen; once approved it is used as normal.
 import React from 'react';
-import {useQuery} from '@tanstack/react-query';
-import {Check,CheckCheck,Download,FileText,FolderOpen,Map as MapIcon,MapPin,Send} from 'lucide-react';
-import {Button,Chip,Field} from '../../../../packages/ui/components';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
+import {Check,CheckCheck,ChevronLeft,ChevronRight,Download,FileText,FolderOpen,Map as MapIcon,MapPin,Send} from 'lucide-react';
+import {Button,Chip,Field,Select} from '../../../../packages/ui/components';
 import {Dialog} from '../../../../packages/ui/Dialog';
 import * as api from './territory-api';
 import {byNumber,MILESTONES,type Territory,type WorkspaceData} from './territory-model';
@@ -40,7 +40,7 @@ export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
  const cards=[...d.territories].filter(t=>t.has_image||demo).sort(byNumber);
  const comments=cards.filter(t=>t.review_comment).length,checked=cards.filter(checkedCard).length;
  const intro=self?ownerCheckIntro(d.workspace.review_state,cards.length,comments):reviewIntro(who,cards.length);
- const [busy,setBusy]=React.useState(''),[confirm,setConfirm]=React.useState(false),[view,setView]=React.useState<Territory|null>(null),[naming,setNaming]=React.useState('');
+ const [busy,setBusy]=React.useState(''),[confirm,setConfirm]=React.useState(false),[view,setView]=React.useState<number|null>(null),[naming,setNaming]=React.useState('');
  // Names and landmarks, when the cards were sent with their outlines: only the admin, only while in review.
  const named=useReviewNaming(ws,open&&admin&&!self).data;
  // A comment typed just before "Approve all cards" is saved as the box loses focus: then close the dialog,
@@ -55,10 +55,10 @@ export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
    {open&&admin&&<Finish self={self} comments={comments} busy={busy} onConfirm={()=>setConfirm(true)}
     act={(kind,fn,done)=>void act(kind,()=>fn(ws),done)}/>}
   </section>
-  <div className="tm-grid">{cards.map(t=><ReviewCard key={t.id+(t.review_ok_at??'')} t={t} editable={open&&admin} onView={()=>setView(t)} notify={notify} refresh={refresh}
+  <div className="tm-grid">{cards.map((t,i)=><ReviewCard key={t.id+(t.review_ok_at??'')+t.review_comment} t={t} editable={open&&admin} onView={()=>setView(i)} notify={notify} refresh={refresh}
    named={named?.naming.entries.find(e=>e.number===t.number)} onName={named?()=>setNaming(t.number):undefined}/>)}</div>
   {confirm&&<ApproveDialog unchecked={cards.length-checked} cards={cards.length} busy={busy==='approve'} onCancel={()=>setConfirm(false)} onApprove={()=>void act('approve',()=>api.reviewApprove(ws),'All cards approved. Thank you!')}/>}
-  {view&&<CardView t={view} onClose={()=>setView(null)}/>}
+  {view!==null&&<CardViewer cards={cards} at={view} onAt={setView} onClose={()=>setView(null)} editable={open&&admin} notify={notify} refresh={refresh}/>}
   {naming&&<SuggestDialog ws={ws} number={naming} onClose={()=>setNaming('')}/>}
  </div>;
 }
@@ -98,31 +98,36 @@ function ApproveDialog({unchecked,cards,busy,onCancel,onApprove}:{unchecked:numb
 
 type CardProps={t:Territory;editable:boolean;onView:()=>void;notify:(m:string)=>void;refresh:Ctx['refresh'];named?:api.NamingEntry;onName?:()=>void};
 function ReviewCard({t,editable,onView,notify,refresh,named,onName}:CardProps){
- const [text,setText]=React.useState(t.review_comment),[saved,setSaved]=React.useState(t.review_comment);
  const changed=changedSinceComment(t);
  // The card itself: its thumbnail, or the full card when no thumbnail was saved.
  const full=useQuery({queryKey:['tm','image',t.id,t.updated_at],enabled:!t.thumb&&t.has_image,queryFn:()=>api.territoryImage(t.id)});
  const src=t.thumb||full.data;
- const save=async()=>{if(text.trim()===saved.trim())return;try{await api.reviewComment(t.id,text);setSaved(text);await refresh();}catch(e){notify((e as Error).message);}};
  return <article className="tm-raised tm-card">
   <button type="button" className="tm-thumb" onClick={onView} aria-label={`See card ${t.number} full size`}>
    {src?<img src={src} alt={`Territory card ${t.number}`} width={480} height={320} loading="lazy" decoding="async"/>:<CardPlaceholder number={t.number}/>}<span className="tm-number">{t.number}</span></button>
   <span className="tm-card-body stack"><strong>{t.name}</strong>
    {changed&&<Chip tone="ok">{'Changed since your comment'}</Chip>}
    <Tick t={t} editable={editable} notify={notify} refresh={refresh}/>
-   {editable?<div ref={stretch}><Field label={'Comment (optional)'}>{p=><textarea {...p} ref={stretch} className="tm-inset" rows={2} maxLength={1000} placeholder={'What should change on this card?'}
-     value={text} onChange={e=>setText(e.target.value)} onBlur={()=>void save()}/>}</Field></div>
+   {editable?<Comment t={t} notify={notify} refresh={refresh}/>
     :t.review_comment&&<p><small className="muted">{'Your comment: '}</small>{t.review_comment}</p>}
    {onName&&<Naming named={named} onName={onName}/>}
   </span>
  </article>;
 }
 
+/** What should change on a card; saved as the box loses focus. */
+function Comment({t,notify,refresh}:Pick<CardProps,'t'|'notify'|'refresh'>){
+ const [text,setText]=React.useState(t.review_comment),[saved,setSaved]=React.useState(t.review_comment);
+ const save=async()=>{if(text.trim()===saved.trim())return;try{await api.reviewComment(t.id,text);setSaved(text);await refresh();}catch(e){notify((e as Error).message);}};
+ return <div ref={stretch}><Field label={'Comment (optional)'}>{p=><textarea {...p} ref={stretch} className="tm-inset" rows={2} maxLength={1000} placeholder={'What should change on this card?'}
+  value={text} onChange={e=>setText(e.target.value)} onBlur={()=>void save()}/>}</Field></div>;
+}
+
 /** The admin's tick: this card is right. A tick clears the card's comment; a comment clears the tick. */
-function Tick({t,editable,notify,refresh}:Pick<CardProps,'t'|'editable'|'notify'|'refresh'>){
+function Tick({t,editable,notify,refresh,onMarked}:Pick<CardProps,'t'|'editable'|'notify'|'refresh'>&{onMarked?:()=>void}){
  const ok=checkedCard(t),[busy,setBusy]=React.useState(false);
  if(!editable)return ok?<Chip tone="ok">{'Checked'}</Chip>:null;
- const toggle=async()=>{setBusy(true);try{await api.reviewMark(t.id,!ok);await refresh();}catch(e){notify((e as Error).message);}finally{setBusy(false);}};
+ const toggle=async()=>{setBusy(true);try{await api.reviewMark(t.id,!ok);await refresh();if(!ok)onMarked?.();}catch(e){notify((e as Error).message);}finally{setBusy(false);}};
  return <Button className={ok?'primary':undefined} busy={busy} aria-pressed={ok} onClick={()=>void toggle()}><Check/>{ok?'Checked':'Mark as right'}</Button>;
 }
 /** What the admin suggested for the territory's name, and the button to the map. */
@@ -131,11 +136,54 @@ function Naming({named,onName}:{named?:api.NamingEntry;onName:()=>void}){
   <Button onClick={onName}><MapPin/>{named?.submitted?'Change name and landmarks':'Check name and landmarks'}</Button></>;
 }
 
-function CardView({t,onClose}:{t:Territory;onClose:()=>void}){
+// The viewer fills the window and its card fits inside it (set here: the stylesheet is at its size budget).
+const styled=(css:Partial<CSSStyleDeclaration>)=>(el:HTMLElement|null)=>{if(el)Object.assign(el.style,css);};
+const fill=(el:HTMLElement|null)=>{
+ const box=el?.closest<HTMLElement>('.dialog'),body=el?.parentElement;
+ if(!el||!box||!body)return;
+ Object.assign(box.style,{inset:'8px',width:'auto',maxWidth:'none',height:'auto',maxHeight:'none',transform:'none',display:'flex',flexDirection:'column'});
+ Object.assign(body.style,{flex:'1',minHeight:'0',overflow:'auto'});
+ Object.assign(el.style,{display:'grid',gridTemplateRows:'minmax(0,1fr) auto',gap:'var(--tm-u-12)',height:'100%'});
+};
+const stage=styled({minHeight:'0',position:'relative',touchAction:'pan-y'});
+const fitted=styled({position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'contain'});
+const centred=styled({alignItems:'center'}),topped=styled({alignItems:'flex-start'});
+const SWIPE_PX=60;
+/** A card's line in the viewer's list: its number, name and how far it is checked. */
+const cardOption=(c:Territory,i:number)=>{
+ const mark=checkedCard(c)?' · checked':'';
+ return {value:String(i),label:`${c.number} · ${c.name}${c.review_comment?' · edit asked':mark}`};
+};
+type ViewerProps={cards:Territory[];at:number;onAt:(i:number)=>void;onClose:()=>void;editable:boolean;notify:Ctx['notify'];refresh:Ctx['refresh']};
+/** One card at a time, fitted to the window. The arrows, the arrow keys, a swipe or the list move between cards;
+ * the check and the comment sit under the card, and "Mark as right" moves on to the next one. */
+function CardViewer({cards,at,onAt,onClose,editable,notify,refresh}:ViewerProps){
+ const t=cards[Math.min(at,cards.length-1)]!,qc=useQueryClient(),swipe=React.useRef<number|null>(null);
+ const go=React.useCallback((step:number)=>onAt(Math.min(cards.length-1,Math.max(0,at+step))),[at,cards.length,onAt]);
  const image=useQuery({queryKey:['tm','image',t.id,t.updated_at],queryFn:()=>api.territoryImage(t.id)});
- return <Dialog open onClose={onClose} title={`Card ${t.number} · ${t.name}`}><div className="tm-dialog">
-  {image.data?<img src={image.data} alt={`Territory card ${t.number}, ${t.name}`} width={1600} height={1067}/>:<p className="muted">{image.isLoading?'Loading the card…':'This card has no image.'}</p>}
- </div></Dialog>;
+ // The next card loads while this one is checked.
+ React.useEffect(()=>{const n=cards[at+1];if(n)void qc.prefetchQuery({queryKey:['tm','image',n.id,n.updated_at],queryFn:()=>api.territoryImage(n.id)});},[at,cards,qc]);
+ React.useEffect(()=>{
+  const key=(e:KeyboardEvent)=>{if(e.target instanceof Element&&e.target.closest('input,select,textarea,[role=combobox],[role=listbox]'))return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1);};
+  window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
+ },[go]);
+ const swiped=(x:number)=>{const start=swipe.current;swipe.current=null;if(start!==null&&Math.abs(x-start)>SWIPE_PX)go(x<start?1:-1);};
+ return <Dialog open onClose={onClose} title={`Card ${t.number} · ${t.name} (${at+1} of ${cards.length})`}>
+  <div className="tm-dialog" ref={fill}>
+   <div ref={stage} onPointerDown={e=>{swipe.current=e.clientX;}} onPointerUp={e=>swiped(e.clientX)} onPointerCancel={()=>{swipe.current=null;}}>
+    {image.data?<img ref={fitted} src={image.data} alt={`Territory card ${t.number}, ${t.name}`} width={1600} height={1067} draggable={false}/>
+     :<p className="muted">{image.isLoading?'Loading the card…':'This card has no image.'}</p>}
+   </div>
+   <div className="stack">
+    <div className="actions" ref={centred}>
+     <Button disabled={at===0} onClick={()=>go(-1)} aria-label={'Previous card'}><ChevronLeft/></Button>
+     <Select label={'Go to card'} value={String(at)} options={cards.map(cardOption)} onChange={v=>onAt(Number(v))}/>
+     <Button disabled={at===cards.length-1} onClick={()=>go(1)} aria-label={'Next card'}><ChevronRight/></Button>
+    </div>
+    {editable&&<div className="actions" ref={topped}><Tick t={t} editable notify={notify} refresh={refresh} onMarked={()=>go(1)}/><Comment key={t.id} t={t} notify={notify} refresh={refresh}/></div>}
+   </div>
+  </div>
+ </Dialog>;
 }
 
 /** A card image (data URL) as JPEG or PNG bytes, with its size in pixels. */
