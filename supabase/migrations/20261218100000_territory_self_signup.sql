@@ -45,7 +45,8 @@ grant execute on function public.tm_sign_up(text,text,text,text) to authenticate
 -- makes the workspace (make_workspace); the auto-draft runner then picks it up.
 create or replace function ca_private.territory_request_auto_accept() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- update ca_private.territory_requests set stage=1,updated_at=now() where id=new.id and status='new';
+ -- status must be in the SET list: the mail and workspace triggers are 'after update of status'.
+ update ca_private.territory_requests set stage=1,status='in_progress',updated_at=now() where id=new.id and status='new';
  return null;
 end $$;
 revoke all on function ca_private.territory_request_auto_accept() from public,anon,authenticated;
@@ -60,6 +61,8 @@ create table if not exists ca_private.tm_feedback(
  message text not null check(length(message) between 3 and 4000),
  created_at timestamptz not null default now()
 );
+alter table ca_private.tm_feedback enable row level security;
+revoke all on ca_private.tm_feedback from public,anon,authenticated;
 create or replace function public.tm_send_feedback(p_ws uuid,p_message text) returns void language plpgsql security definer set search_path='' as $$
 declare me text=lower(coalesce(auth.jwt()->>'email',''));m text=trim(coalesce(p_message,''));fid uuid;w text;
 begin

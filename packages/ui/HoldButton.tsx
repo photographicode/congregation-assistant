@@ -34,9 +34,13 @@ export function HoldButton({ onConfirm, children, className, busy, ...props }: P
         onPointerLeave={stop}
         onPointerCancel={stop}
         onKeyDown={(e) => { if (key(e)) { e.preventDefault(); if (!e.repeat) start(); } }}
-        onKeyUp={(e) => { if (key(e)) stop(); }}
+        onKeyUp={(e) => { if (key(e)) { e.preventDefault(); stop(); } }}
         onBlur={stop}
-        onClick={() => { if (!fired.current) setHint(true); }}
+        onClick={(e) => {
+          // Screen readers activate with a bare click (detail 0) and cannot hold: ask instead.
+          if (e.detail === 0) { if (!fired.current && window.confirm("Confirm this action?")) onConfirm(); return; }
+          if (!fired.current) setHint(true);
+        }}
         onContextMenu={(e) => e.preventDefault()}
       >
         <span className="ui-hold-fill" aria-hidden="true" />
