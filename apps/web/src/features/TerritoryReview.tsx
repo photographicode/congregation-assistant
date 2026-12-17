@@ -6,6 +6,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {Check,CheckCheck,ChevronLeft,ChevronRight,Download,FileText,FolderOpen,Map as MapIcon,MapPin,Send} from 'lucide-react';
 import {Button,Chip,Combobox,Field} from '../../../../packages/ui/components';
 import {Dialog} from '../../../../packages/ui/Dialog';
+import {HoldButton} from '../../../../packages/ui/HoldButton';
 import * as api from './territory-api';
 import {byNumber,MILESTONES,type Territory,type WorkspaceData} from './territory-model';
 import {download} from './territory-card';
@@ -79,8 +80,10 @@ type Act=(kind:string,fn:(ws:string)=>Promise<void>,done:string)=>void;
 /** One way to finish. The owner's check: apply the edits and check again, or with none send the cards to the congregation.
  * The admin's review: send the changes, or with none approve every card. */
 function Finish({self,comments,busy,act,onConfirm}:{self:boolean;comments:number;busy:string;act:Act;onConfirm:()=>void}){
- const go=(kind:string,fn:(ws:string)=>Promise<void>,done:string,label:string)=>
-  <Button className="primary" busy={busy===kind} disabled={Boolean(busy)} onClick={()=>act(kind,fn,done)}><Send/>{label}</Button>;
+ // Sending reaches other people, so it is held to confirm; applying edits only comes back to the owner.
+ const go=(kind:string,fn:(ws:string)=>Promise<void>,done:string,label:string)=>kind==='send'
+  ?<HoldButton className="primary" busy={busy===kind} disabled={Boolean(busy)} onConfirm={()=>act(kind,fn,done)}><Send/>{label}</HoldButton>
+  :<Button className="primary" busy={busy===kind} disabled={Boolean(busy)} onClick={()=>act(kind,fn,done)}><Send/>{label}</Button>;
  if(self)return <div className="actions">{comments
   ?go('apply',api.ownerCheckFinish,'Edits sent. The corrected cards come back here for your check.',`Apply ${plural(comments,'edit')}`)
   :go('send',api.reviewSend,'Cards sent. The admin is emailed to check them.','Send to the congregation for review')}</div>;
@@ -97,7 +100,7 @@ function ApproveDialog({unchecked,cards,busy,onCancel,onApprove}:{unchecked:numb
   {FINAL_CHECKS.map((text,i)=><label className="check" key={text}><input type="checkbox" checked={ticked[i]} disabled={busy}
    onChange={e=>setTicked(all=>all.map((v,j)=>j===i?e.target.checked:v))}/>{text}</label>)}
   <div className="actions"><Button onClick={onCancel}>{'Cancel'}</Button>
-   <Button className="primary" busy={busy} disabled={!canApprove(ticked)} onClick={onApprove}><CheckCheck/>{'Approve all cards'}</Button></div>
+   <HoldButton className="primary" busy={busy} disabled={!canApprove(ticked)} onConfirm={onApprove}><CheckCheck/>{'Approve all cards'}</HoldButton></div>
  </div></Dialog>;
 }
 

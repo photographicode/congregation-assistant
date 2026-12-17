@@ -19,6 +19,7 @@ const en = {
   heroLead: 'Keep your territory cards, assign and return them, keep the S-13 record and share each map with the publisher who has it. Only have the congregation boundary? We make the territories and cards for you.',
   heroHelp: 'Request help with territories',
   heroDemo: 'Try the demo',
+  heroStart: 'Create a free workspace',
   chipS13: 'S-13 record',
   chipQr: 'QR code to Google Maps',
   chipShare: 'Share with publishers',

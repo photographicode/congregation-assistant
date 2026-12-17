@@ -2,6 +2,7 @@
 import React from 'react';
 import {Check,MapPin,Trash2} from 'lucide-react';
 import {Button,Chip,Field} from '../../../../packages/ui/components';
+import {HoldButton} from '../../../../packages/ui/HoldButton';
 import * as api from './territory-api';
 import {fmt,mapsLink,reportTitle,waiting,type Issue} from './territory-model';
 
@@ -24,7 +25,7 @@ function NoteActions({r,run,edit}:{r:Issue;run:Run;edit:()=>void}){
  return <div className="actions">{waiting(r)?<Button className="primary" onClick={()=>void run(()=>api.reviewIssue(r.id,true,{household:r.household,details:r.details,language:r.language}),'Approved: it shows on the card.')}><Check/>{'Approve'}</Button>
   :<Button onClick={()=>void run(()=>api.resolveIssue(r.id,!r.resolved_at),r.resolved_at?'Reopened.':'Resolved.')}>{r.resolved_at?'Reopen':'Resolve'}</Button>}
   <Button onClick={edit}>{'Edit'}</Button>
-  <Button aria-label={'Delete report'} onClick={()=>{if(confirm('Delete this report?'))void run(()=>api.deleteIssue(r.id),'Deleted.');}}><Trash2/></Button></div>;
+  <HoldButton aria-label={'Delete note'} onConfirm={()=>void run(()=>api.deleteIssue(r.id),'Deleted.')}><Trash2/></HoldButton></div>;
 }
 
 /** The admin's edit of a publisher's note: fix the wording, then keep it waiting or approve it for the card. */

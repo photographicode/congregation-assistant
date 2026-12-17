@@ -27,7 +27,7 @@ export function DemoBanner({count,onDisplay}:{count:number;onDisplay:()=>void}){
   </ul>
   <p>{'See the other sides: '}<a href={api.shareLink('demo-share-3')}>{'a shared card, as a publisher'}</a>{' · '}<a href={territoryUrl('territory&demo=review')}>{'the congregation’s card review'}</a>{' · '}<a href={territoryUrl('territory&demo=owner')}>{'the owner’s requests and checks'}</a></p>
   <p>{'Theme options are available: light, dark or automatic, in a soft or glass style. '}<button type="button" className="tm-link" onClick={onDisplay}>{'Change the theme'}</button></p>
-  <p className="muted">{'To use it for your congregation, go to the '}<a href={territoryUrl()}>{'main page'}</a>{' and sign in or request a workspace there.'}</p>
+  <p className="muted">{'To use it for your congregation, '}<a href={territoryUrl()}>{'sign in with Google'}</a>{' and create a free workspace ('}<a href={territoryUrl('territory&demo=signup')}>{'see the sign-up steps'}</a>{'). '}<a href={territoryUrl('territory-guide')}>{'Guide'}</a></p>
  </section>;
 }
 

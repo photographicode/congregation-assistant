@@ -1,0 +1,8 @@
+/* HoldButton: a fill grows while the button is held; letting go early snaps it back. */
+.ui-hold-wrap{display:inline-flex;flex-direction:column;gap:4px}
+.ui-hold{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.ui-hold-fill{position:absolute;inset:0;transform:scaleX(0);transform-origin:left;background:currentColor;opacity:.18;transition:transform .15s ease-out;pointer-events:none}
+.ui-holding .ui-hold-fill{transform:scaleX(1);transition:transform 1.5s linear}
+.ui-hold-label{position:relative;display:inline-flex;align-items:center;gap:inherit}
+.ui-hold-hint{color:var(--muted,inherit);font-size:.85em}
+@media (prefers-reduced-motion:reduce){.ui-hold-fill{transition:none}.ui-holding .ui-hold-fill{transition:none;transform:scaleX(1)}}

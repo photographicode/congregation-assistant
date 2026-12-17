@@ -37,7 +37,19 @@ const fail=(message:string)=>{throw Error(message);};
 const clone=<T>(v:T):T=>structuredClone(v);
 
 // ---- Signed-in members ----------------------------------------------------------------------------
-export async function myWorkspaces(){return demo?[{id:'demo-ws',name:sample.workspace.name,role:'admin' as const}]:workspaceList.parse(await rpc('tm_my_workspaces'));}
+// ?territory&demo=signup starts with no workspace, so the demo shows the sign-up steps.
+let demoSignedUp=new URLSearchParams(location.search).get('demo')!=='signup';
+export async function myWorkspaces(){
+ if(!demo)return workspaceList.parse(await rpc('tm_my_workspaces'));
+ return demoSignedUp?[{id:'demo-ws',name:sample.workspace.name,role:'admin' as const}]:[];
+}
+/** Self-serve: the signed-in Google account makes a workspace at once; the congregation email is the second admin. */
+export async function signUp(f:{congregation:string;name:string;congregationEmail:string;phone:string}){
+ if(demo){sample.workspace.name=f.congregation.trim()||sample.workspace.name;demoSignedUp=true;return 'demo-ws';}
+ return z.string().parse(await rpc('tm_sign_up',{p_congregation:f.congregation,p_name:f.name,p_congregation_email:f.congregationEmail,p_phone:f.phone}));
+}
+/** A member's feedback; it is kept and emailed to support. */
+export async function sendFeedback(ws:string,message:string){if(!demo)await rpc('tm_send_feedback',{p_ws:ws,p_message:message});}
 export async function loadWorkspace(ws:string):Promise<WorkspaceData>{
  if(demo){const {images:_images,...data}=sample;return workspaceDataSchema.parse(clone(data));}
  return workspaceDataSchema.parse(await rpc('tm_workspace_data',{p_ws:ws}));

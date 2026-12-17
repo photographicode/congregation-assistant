@@ -62,7 +62,8 @@ export function TerritoryLanding({signIn}:{signIn:()=>void}){
     <h1 id="tl-title" className="tl-rise">{say('heroTitle')}</h1>
     <p className="tl-rise">{say('heroLead')}</p>
     <div className="tl-actions tl-rise">
-     <a className="tl-btn primary big" href="#tl-help">{say('heroHelp')}<ArrowRight aria-hidden="true"/></a>
+     <button className="tl-btn primary big" type="button" onClick={signIn}>{say('heroStart')}<ArrowRight aria-hidden="true"/></button>
+     <a className="tl-btn" href="#tl-help">{say('heroHelp')}</a>
      <a className="tl-btn" href="?territory&demo">{say('heroDemo')}</a>
     </div>
     <ul className="tl-chips tl-rise">{CHIPS.map(key=><li key={key}><Check aria-hidden="true"/>{say(key)}</li>)}</ul>

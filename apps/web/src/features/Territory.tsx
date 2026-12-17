@@ -5,6 +5,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {ArrowLeft,ArrowRight,Check,Copy,ShieldCheck,Download,FileText,ImagePlus,LayoutDashboard,LogOut,Map as MapIcon,MapPin,Plus,Settings as SettingsIcon,Share2,TriangleAlert,Trash2,Inbox,Wand2,Building2,ExternalLink,Gauge} from 'lucide-react';
 import {Button,Chip,Combobox,Field,Segmented,Skeleton} from '../../../../packages/ui/components';
 import {Dialog} from '../../../../packages/ui/Dialog';
+import {HoldButton} from '../../../../packages/ui/HoldButton';
 import {Toast} from '../../../../packages/ui/Notices';
 import {client,demo,config} from './client';
 import * as api from './territory-api';
@@ -22,6 +23,8 @@ import {TerritoryOwner} from './TerritoryOwner';
 import {TerritoryLanding} from './TerritoryLanding';
 import {ReadyPanels,ReviewScreen} from './TerritoryReview';
 import {IssueRow} from './TerritoryNotes';
+import {TerritorySignUp} from './TerritorySignUp';
+import {StartHere,SupportPanels} from './TerritorySupport';
 import {showsReview} from './territory-review-model';
 import {CardPlaceholder} from './CardSketch';
 import {InstallBanner,InstallTerritories,standalone,useTerritoryInstallable} from './TerritoryInstall';
@@ -89,10 +92,11 @@ function Workspaces(){
  if(fromGenerator())return <GeneratorSync workspaces={rows}/>;
  const ws=pickWorkspace(rows,chosen,owner);
  if(owner&&!ws)return <OwnerHome onSignOut={()=>void signOut()}/>;
+ // No workspace yet: make one straight away (self-serve sign-up).
+ if(!rows.length)return <TerritorySignUp onSignOut={()=>void signOut()} onCreated={id=>void list.refetch().then(()=>setChosen(id))}/>;
  if(!ws)return <main className="tm tm-center"><section className="tm-raised tm-login stack">
   <span className="tm-mark"><MapIcon/></span>
-  {rows.length?<><h1>{'Choose a workspace'}</h1>{rows.map(w=><Button key={w.id} className="tm-raised-button" onClick={()=>setChosen(w.id)}>{w.name}<span className="muted">{w.role==='admin'?'Admin':'Viewer'}</span></Button>)}</>
-  :<><h1>{'Approval needed'}</h1><p>{'This Google account is not in any territory workspace yet. Ask your workspace admin to add it, or request a new workspace.'}</p><a className="button" href="?territory-request">{'Request a territory workspace'}</a></>}
+  <h1>{'Choose a workspace'}</h1>{rows.map(w=><Button key={w.id} className="tm-raised-button" onClick={()=>setChosen(w.id)}>{w.name}<span className="muted">{w.role==='admin'?'Admin':'Viewer'}</span></Button>)}
   <Button onClick={()=>void signOut()}><LogOut/>{'Sign out'}</Button>
  </section></main>;
  return <Manager key={ws.id} ws={ws.id} owner={owner} onSwitch={owner||rows.length>1?()=>setChosen(''):undefined} onSignOut={()=>void signOut()}/>;
@@ -237,8 +241,8 @@ function Territories({d,filter,setFilter,onAdd,openTerritory,notify}:Ctx&{filter
    {d.workspace.languages.length>0&&<Combobox label={'Language spoken'} value={lang} options={[{value:'',label:'All languages'},...d.workspace.languages.map(l=>({value:l,label:`${l} (${d.territories.filter(t=>speaks(d.reports,t.id,l)).length})`}))]} onChange={setLang}/>}
   </div>
   <div className="tm-filters" role="group" aria-label={"Show"}>{FILTERS.map(f=><button key={f.value} type="button" aria-pressed={filter===f.value} className={filter===f.value?'active':''} onClick={()=>setFilter(f.value)}>{f.label}</button>)}</div>
-  {rows.length?<TerritoryList rows={rows} onOpen={openTerritory}/>
-  :<p className="tm-raised muted">{d.territories.length?'No territory matches this filter.':'No territories yet.'}</p>}
+  {d.territories.length===0&&<StartHere admin={d.role==='admin'} onAdd={onAdd}/>}
+  {rows.length?<TerritoryList rows={rows} onOpen={openTerritory}/>:d.territories.length>0&&<p className="tm-raised muted">{'No territory matches this filter.'}</p>}
  </div>;
 }
 
@@ -292,11 +296,11 @@ function Detail({d,ws,t,refresh,notify,onClose,openTerritory}:Ctx&{t:Territory;o
   <section className="stack"><h3>{'Reported here'}</h3>
    {issues.length?issues.map(r=><IssueRow key={r.id} r={r} run={run} admin={admin}/>):<p className="muted">{'None reported.'}</p>}
   </section>
-  <HistorySection history={s.history} admin={admin} onEdit={setRecord} onDelete={a=>{if(confirm('Delete this record?'))void run(()=>api.deleteAssignment(a.id),'Record deleted.');}}/>
+  <HistorySection history={s.history} admin={admin} onEdit={setRecord} onDelete={a=>void run(()=>api.deleteAssignment(a.id),'Record deleted.')}/>
   <section className="stack"><h3>{'Share'}</h3>
    <div className="actions"><Button onClick={()=>void shareLinkOrCopy(`Territory ${t.number} · ${t.name}`,link).then(r=>r!=='cancelled'&&notify(r==='copied'?'Link copied.':'Shared.'))}><Share2/>{'Share link'}</Button>
     <Button busy={busy||image.isLoading} onClick={()=>void card()}><Download/>{'Download card (JPEG)'}</Button>
-    {admin&&<><Button onClick={()=>setEditing(true)}>{'Edit territory'}</Button><Button className="danger" onClick={()=>{if(confirm(`Delete territory ${t.number} with its history and issues? This cannot be undone.`))void run(async()=>{await api.deleteTerritory(t.id);onClose();},'Territory deleted.');}}><Trash2/>{'Delete'}</Button></>}</div>
+    {admin&&<><Button onClick={()=>setEditing(true)}>{'Edit territory'}</Button><HoldButton className="danger" aria-label={`Delete territory ${t.number} with its history and issues`} onConfirm={()=>void run(async()=>{await api.deleteTerritory(t.id);onClose();},'Territory deleted.')}><Trash2/>{'Hold to delete'}</HoldButton></>}</div>
    <p className="muted">{shareNote(d.workspace.report_mode)}</p>
   </section>
  </div>;
@@ -324,7 +328,7 @@ function NowSection({s,busy,admin,onReturn,onEdit}:{s:Summary;busy:boolean;admin
 function HistorySection({history,admin,onEdit,onDelete}:{history:Assignment[];admin:boolean;onEdit:(a:Partial<Assignment>)=>void;onDelete:(a:Assignment)=>void}){
  return <section className="stack"><div className="tm-heading"><h3>{'History'}</h3>{admin&&<Button onClick={()=>onEdit({returned_on:today()})}><Plus/>{'Add past record'}</Button>}</div>
   {history.length?<ul className="tm-history">{history.map(a=><li key={a.id}><span><strong>{a.publisher}</strong><small>{fmt(a.taken_on)+' → '+(a.returned_on?fmt(a.returned_on):'not returned')}</small></span>
-   {admin&&<><Button onClick={()=>onEdit(a)}>{'Edit'}</Button><Button aria-label={`Delete record for ${a.publisher}`} onClick={()=>onDelete(a)}><Trash2/></Button></>}</li>)}</ul>:<p className="muted">{'Never given out.'}</p>}
+   {admin&&<><Button onClick={()=>onEdit(a)}>{'Edit'}</Button><HoldButton aria-label={`Delete record for ${a.publisher}`} onConfirm={()=>onDelete(a)}><Trash2/></HoldButton></>}</li>)}</ul>:<p className="muted">{'Never given out.'}</p>}
  </section>;
 }
 function AssignmentForm({d,t,a,refresh,notify,onDone}:{d:WorkspaceData;t:Territory;a:Partial<Assignment>;refresh:()=>Promise<void>;notify:(m:string)=>void;onDone:()=>void}){
@@ -396,13 +400,14 @@ function Settings({d,ws,refresh,notify}:Ctx){
   </section>
   <section className="tm-raised stack"><h2>{'People with access'}</h2>
    <ul className="tm-history">{d.members.map(m=><li key={m.email}><span><strong>{m.email}</strong><small>{m.role==='admin'?'Admin: changes everything, including people and settings':'Viewer: sees territories, assignments and reports, changes nothing'}</small></span>
-    {admin&&<Button aria-label={`Remove ${m.email}`} busy={busy} onClick={()=>{if(confirm(`Remove ${m.email}?`))void run(()=>api.setMember(ws,m.email,null),'Removed.');}}><Trash2/></Button>}</li>)}</ul>
+    {admin&&<HoldButton aria-label={`Remove ${m.email}`} busy={busy} onConfirm={()=>void run(()=>api.setMember(ws,m.email,null),'Removed.')}><Trash2/></HoldButton>}</li>)}</ul>
    {admin&&<form className="tm-form-row" onSubmit={e=>{e.preventDefault();void run(async()=>{await api.setMember(ws,email,role);setEmail('');},'Access given. They sign in with Google at this page.');}}>
     <Field label={"Google account email"}>{p=><input {...p} className="tm-inset" type="email" required maxLength={EMAIL_MAX} value={email} onChange={e=>setEmail(e.target.value)}/>}</Field>
     <Combobox label={'Role'} value={role} options={[{value:'viewer',label:'Viewer'},{value:'admin',label:'Admin'}]} onChange={v=>setRole(v==='admin'?'admin':'viewer')}/>
     <Button className="primary" type="submit" busy={busy}><Plus/>{'Add'}</Button></form>}
    <p className="muted">{'Sign-in page: '}{location.origin+import.meta.env.BASE_URL+'?territory'}{' · Help: '}<a href={'mailto:'+config.SUPPORT_EMAIL}>{config.SUPPORT_EMAIL}</a></p>
   </section>
+  <SupportPanels ws={ws} notify={notify}/>
  </div>;
 }
 
