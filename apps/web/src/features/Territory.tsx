@@ -2,14 +2,14 @@
 // Admins keep territory cards, assign and return them, read issue reports and export the S-13.
 import React from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {ArrowLeft,ArrowRight,Copy,ShieldCheck,Download,FileText,ImagePlus,LayoutDashboard,LogOut,Map as MapIcon,MapPin,Plus,Settings as SettingsIcon,Share2,TriangleAlert,Trash2,Inbox,Wand2,Building2,ExternalLink,Gauge} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Check,Copy,ShieldCheck,Download,FileText,ImagePlus,LayoutDashboard,LogOut,Map as MapIcon,MapPin,Plus,Settings as SettingsIcon,Share2,TriangleAlert,Trash2,Inbox,Wand2,Building2,ExternalLink,Gauge} from 'lucide-react';
 import {Button,Chip,Combobox,Field,Segmented,Skeleton} from '../../../../packages/ui/components';
 import {Dialog} from '../../../../packages/ui/Dialog';
 import {Toast} from '../../../../packages/ui/Notices';
 import {client,demo,config} from './client';
 import * as api from './territory-api';
 import {Dashboard} from './TerritoryDashboard';
-import {addDays,byNumber,speaks,canonicalName,FILTERS,fmt,reportTitle,type Filter,serviceYearLabel,serviceYears,publisherNames,isDateOnly,mapsLink,serviceYearOf,STATUS_LABEL,STATUS_TONE,summarize,territoryCsv,today,type Assignment,type Issue,type Status,type Summary,type Territory,type WorkspaceData} from './territory-model';
+import {addDays,byNumber,speaks,canonicalName,FILTERS,fmt,reportTitle,type Filter,serviceYearLabel,serviceYears,publisherNames,isDateOnly,mapsLink,serviceYearOf,STATUS_LABEL,STATUS_TONE,summarize,territoryCsv,today,waiting,type Assignment,type Issue,type Status,type Summary,type Territory,type WorkspaceData} from './territory-model';
 import {cardJpeg,download,shareLinkOrCopy} from './territory-card';
 import {setPrefs,usePrefs,useTerritoryTheme,type Style,type Theme,type View} from './territory-prefs';
 import {ImportCsv} from './TerritoryImport';
@@ -21,6 +21,7 @@ import {TerritoryOwnerOverview} from './TerritoryOwnerOverview';
 import {TerritoryOwner} from './TerritoryOwner';
 import {TerritoryLanding} from './TerritoryLanding';
 import {ReadyPanels,ReviewScreen} from './TerritoryReview';
+import {IssueRow} from './TerritoryNotes';
 import {showsReview} from './territory-review-model';
 import {CardPlaceholder} from './CardSketch';
 import {InstallBanner,InstallTerritories,standalone,useTerritoryInstallable} from './TerritoryInstall';
@@ -161,12 +162,14 @@ function Manager({ws,owner,onSwitch,onSignOut}:{ws:string;owner:boolean;onSwitch
  const current=d.territories.find(t=>t.id===open);
  // Cards sent for review (or sent back with comments): the workspace opens on the review screen until approved.
  const reviewing=showsReview(d.workspace.review_state,owner);
+ // Analytics are for admins only; a viewer opens on the territory list.
+ const shown:Tab=tab==='dashboard'&&d.role!=='admin'?'territories':tab;
  return <div className="tm tm-shell">
   <Header d={d} onSwitch={onSwitch} onSignOut={onSignOut}/>
-  {!reviewing&&<nav className="tm-tabs" aria-label={"Territory manager"}>{TABS.filter(t=>owner||t.id!=='owner').map(t=><TabButton key={t.id} tab={t} active={tab===t.id} onClick={()=>setTab(t.id)}/>)}</nav>}
+  {!reviewing&&<nav className="tm-tabs" aria-label={"Territory manager"}>{TABS.filter(t=>(owner||t.id!=='owner')&&(t.id!=='dashboard'||d.role==='admin')).map(t=><TabButton key={t.id} tab={t} active={shown===t.id} onClick={()=>setTab(t.id)}/>)}</nav>}
   <main className="tm-main">
    {demo?<DemoBanner count={d.territories.length} onDisplay={()=>setTab('settings')}/>:<InstallBanner/>}
-   {reviewing?<ReviewScreen {...ctx} owner={owner}/>:<TabPane tab={tab} ctx={ctx} show={show} filter={filter} setFilter={setFilter} onAdd={()=>setAdding(true)}/>}
+   {reviewing?<ReviewScreen {...ctx} owner={owner}/>:<TabPane tab={shown} ctx={ctx} show={show} openNotes={()=>setTab('issues')} filter={filter} setFilter={setFilter} onAdd={()=>setAdding(true)}/>}
   </main>
   {adding&&<Dialog open onClose={()=>setAdding(false)} title={"Add territory"}><div className="tm-dialog"><TerritoryForm {...ctx} onDone={id=>{setAdding(false);if(id)setOpen(id);}}/></div></Dialog>}
   {current&&<Dialog open onClose={()=>setOpen(null)} title={`Territory ${current.number} · ${current.name}`}><div className="tm-dialog"><Detail {...ctx} t={current} onClose={()=>setOpen(null)}/></div></Dialog>}
@@ -174,8 +177,8 @@ function Manager({ws,owner,onSwitch,onSignOut}:{ws:string;owner:boolean;onSwitch
  </div>;
 }
 type Ctx={d:WorkspaceData;ws:string;refresh:()=>Promise<void>;notify:(m:string)=>void;openTerritory:(id:string)=>void};
-function TabPane({tab,ctx,show,filter,setFilter,onAdd}:{tab:Tab;ctx:Ctx;show:(f:Filter)=>void;filter:Filter;setFilter:(f:Filter)=>void;onAdd:()=>void}){
- if(tab==='dashboard')return <><ReadyPanels d={ctx.d} notify={ctx.notify}/><Dashboard {...ctx} show={show}/></>;
+function TabPane({tab,ctx,show,openNotes,filter,setFilter,onAdd}:{tab:Tab;ctx:Ctx;show:(f:Filter)=>void;openNotes:()=>void;filter:Filter;setFilter:(f:Filter)=>void;onAdd:()=>void}){
+ if(tab==='dashboard')return <><ReadyPanels d={ctx.d} notify={ctx.notify}/><Dashboard {...ctx} show={show} openNotes={openNotes}/></>;
  if(tab==='territories')return <Territories {...ctx} filter={filter} setFilter={setFilter} onAdd={onAdd}/>;
  if(tab==='issues')return <Issues {...ctx}/>;
  if(tab==='settings')return <Settings {...ctx}/>;
@@ -277,7 +280,7 @@ function Detail({d,ws,t,refresh,notify,onClose,openTerritory}:Ctx&{t:Territory;o
  const [editing,setEditing]=React.useState(false),[record,setRecord]=React.useState<Partial<Assignment>|null>(null),[busy,setBusy]=React.useState(false);
  const run=async(fn:()=>Promise<unknown>,done:string)=>{setBusy(true);try{await fn();await refresh();notify(done);}catch(e){notify((e as Error).message);}finally{setBusy(false);}};
  const link=api.shareLink(t.share_token),admin=d.role==='admin';
- const card=()=>run(async()=>download(await cardJpeg({number:t.number,name:t.name,workspace:d.workspace.name,notes:t.notes,image:image.data||null,link,issues:issues.filter(r=>!r.resolved_at).map(r=>({household:reportTitle(r),details:r.details}))}),`territory-${t.number}.jpg`),'Card downloaded.');
+ const card=()=>run(async()=>download(await cardJpeg({number:t.number,name:t.name,workspace:d.workspace.name,notes:t.notes,image:image.data||null,link,issues:issues.filter(r=>!r.resolved_at&&!waiting(r)).map(r=>({household:reportTitle(r),details:r.details}))}),`territory-${t.number}.jpg`),'Card downloaded.');
  if(editing)return <TerritoryForm d={d} ws={ws} t={t} refresh={refresh} notify={notify} openTerritory={openTerritory} onDone={()=>setEditing(false)}/>;
  if(record)return <AssignmentForm d={d} t={t} a={record} refresh={refresh} notify={notify} onDone={()=>setRecord(null)}/>;
  return <div className="stack tm-detail">
@@ -324,16 +327,6 @@ function HistorySection({history,admin,onEdit,onDelete}:{history:Assignment[];ad
    {admin&&<><Button onClick={()=>onEdit(a)}>{'Edit'}</Button><Button aria-label={`Delete record for ${a.publisher}`} onClick={()=>onDelete(a)}><Trash2/></Button></>}</li>)}</ul>:<p className="muted">{'Never given out.'}</p>}
  </section>;
 }
-function IssueRow({r,run,territory,admin}:{r:Issue;run:(fn:()=>Promise<unknown>,done:string)=>Promise<void>;territory?:string;admin:boolean}){
- return <article className={'tm-issue'+(r.resolved_at?' tm-resolved':'')}>
-  <div>{r.kind==='language'&&<Chip tone="ok">{'Language: '+r.language}</Chip>}<strong>{reportTitle(r)}</strong>{territory&&<small>{territory}</small>}<p className="v4-preserve-lines">{r.details}</p>
-   <small>{fmt(r.created_at)}{r.reporter?' · '+r.reporter:''}{r.resolved_at?' · Resolved':''}</small>
-   {r.lat!==null&&r.lng!==null&&<a href={mapsLink(r.lat,r.lng)} target="_blank" rel="noreferrer"><MapPin/>{'Open location'}{r.accuracy?` (±${Math.round(r.accuracy)} m)`:''}</a>}</div>
-  {admin&&<div className="actions"><Button onClick={()=>void run(()=>api.resolveIssue(r.id,!r.resolved_at),r.resolved_at?'Reopened.':'Resolved.')}>{r.resolved_at?'Reopen':'Resolve'}</Button>
-   <Button aria-label={'Delete report'} onClick={()=>{if(confirm('Delete this report?'))void run(()=>api.deleteIssue(r.id),'Deleted.');}}><Trash2/></Button></div>}
- </article>;
-}
-
 function AssignmentForm({d,t,a,refresh,notify,onDone}:{d:WorkspaceData;t:Territory;a:Partial<Assignment>;refresh:()=>Promise<void>;notify:(m:string)=>void;onDone:()=>void}){
  const taken0=a.taken_on||today();
  const [f,setF]=React.useState({publisher:a.publisher||'',taken:taken0,due:a.due_on||addDays(taken0,d.workspace.due_days),returned:a.returned_on||''});
@@ -351,17 +344,24 @@ function AssignmentForm({d,t,a,refresh,notify,onDone}:{d:WorkspaceData;t:Territo
  </form>;
 }
 
-type IssueView='open'|'language'|'resolved';
-const ISSUE_VIEWS:Record<IssueView,string>={open:'Open issues',language:'Language finds',resolved:'Resolved'};
+type IssueView='waiting'|'open'|'do_not_call'|'language'|'resolved';
+const ISSUE_VIEWS:Record<IssueView,string>={waiting:'Waiting for approval',open:'Open notes',do_not_call:'Do not call',language:'Language finds',resolved:'Resolved'};
+/** Which notes a view lists: a waiting note only under Waiting, so each note is in one place. */
+function inView(r:Issue,v:IssueView){
+ if(v==='waiting')return waiting(r);
+ if(waiting(r))return false;
+ if(v==='resolved')return Boolean(r.resolved_at);
+ return !r.resolved_at&&r.kind===(v==='open'?'issue':v);
+}
 function Issues({d,refresh,notify}:Ctx){
- const [show,setShow]=React.useState<IssueView>('open');
+ const [show,setShow]=React.useState<IssueView>(()=>d.reports.some(waiting)?'waiting':'open');
  const views=(Object.keys(ISSUE_VIEWS) as IssueView[]).filter(v=>v!=='language'||d.workspace.report_mode==='issues_language'||d.reports.some(r=>r.kind==='language'));
  const run=async(fn:()=>Promise<unknown>,done:string)=>{try{await fn();await refresh();notify(done);}catch(e){notify((e as Error).message);}};
- const rows=d.reports.filter(r=>show==='resolved'?r.resolved_at:!r.resolved_at&&r.kind===(show==='language'?'language':'issue'));
+ const rows=d.reports.filter(r=>inView(r,show));
  const name=(id:string)=>{const t=d.territories.find(x=>x.id===id);return t?`Territory ${t.number} · ${t.name}`:'';};
  return <div className="stack">
   <h1>{'Issues'}</h1>
-  <div className="tm-filters" role="group" aria-label={"Show"}>{views.map(v=><button key={v} type="button" aria-pressed={show===v} className={show===v?'active':''} onClick={()=>setShow(v)}>{ISSUE_VIEWS[v]}</button>)}</div>
+  <div className="tm-filters" role="group" aria-label={"Show"}>{views.map(v=><button key={v} type="button" aria-pressed={show===v} className={show===v?'active':''} onClick={()=>setShow(v)}>{ISSUE_VIEWS[v]+(v==='waiting'?` (${d.reports.filter(waiting).length})`:'')}</button>)}</div>
   {rows.length?<div className="tm-raised stack">{rows.map(r=><IssueRow key={r.id} r={r} run={run} admin={d.role==='admin'} territory={name(r.territory_id)}/>)}</div>:<p className="tm-raised muted">{'Nothing here yet.'}</p>}
  </div>;
 }

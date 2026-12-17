@@ -35,9 +35,10 @@ export function TerritoryCard(){
   {data.image?<img className="tm-hero" src={data.image} alt={`Map of territory ${data.number}`} width={1200} height={800}/>:<span className="tm-thumb tm-hero"><CardPlaceholder number={data.number}/></span>}
   {data.map_url&&<div className="actions tm-map-actions"><a className="button primary" href={data.map_url} target="_blank" rel="noreferrer"><MapPin/>{'Open map'}</a><Button onClick={()=>void navigator.clipboard.writeText(data.map_url||'').catch(()=>undefined)}><Copy/>{'Copy map link'}</Button></div>}
   {data.notes&&<section className="stack"><h2>{'Notes'}</h2><p className="v4-preserve-lines">{data.notes}</p></section>}
-  <Reports title={'Be aware'} empty={'No open issues reported in this territory.'} reports={data.reports.filter(r=>r.kind!=='language')}/>
+  <Reports title={'Do not call'} empty={'No do-not-call houses noted.'} reports={data.reports.filter(r=>r.kind==='do_not_call')}/>
+  <Reports title={'Be aware'} empty={'No open notes in this territory.'} reports={data.reports.filter(r=>r.kind==='issue')}/>
   {data.report_mode==='issues_language'||data.reports.some(r=>r.kind==='language')?<Reports title={'Languages spoken here'} empty={'No language finds yet.'} reports={data.reports.filter(r=>r.kind==='language')}/>:null}
-  <div className="actions"><Button className="primary" onClick={()=>setReporting(true)}>{data.report_mode==='issues_language'?'Report a house or place':'Report an issue here'}</Button><Button onClick={()=>void save()}><Download/>{'Save card'}</Button></div>
+  <div className="actions"><Button className="primary" onClick={()=>setReporting(true)}>{'Add a note about a house'}</Button><Button onClick={()=>void save()}><Download/>{'Save card'}</Button></div>
   {reporting&&<IssueForm token={token} territories={null} mode={data.report_mode} languages={data.languages} onDone={()=>void api.publicTerritory(token).then(setData)}/>}
  </article></main>;
 }
@@ -62,13 +63,17 @@ function locateLabel(locating:boolean,spot:Spot|null){
  return spot?'Get location again':'Get my location';
 }
 const DETAILS_MIN=3;
-const KINDS=[{value:'issue',label:'An issue'},{value:'language',label:'A language speaker'}];
+type Kind=api.PublicTerritory['reports'][number]['kind'];
+const KINDS:{value:Kind;label:string}[]=[{value:'do_not_call',label:'Do not call'},{value:'issue',label:'Other note'},{value:'language',label:'Language'}];
+const kindOf=(v:string):Kind=>KINDS.find(k=>k.value===v)?.value??'issue';
+// Language finds only where the congregation turned language search on.
+const sendKind=(k:Kind,language:boolean):Kind=>k==='language'&&!language?'issue':k;
 /** Where the report went: the server moves a located report to the territory that holds the place. */
 const sentTo=(r:{number?:string;name?:string;moved?:boolean})=>r.moved&&r.number?`This place is in territory ${r.number} · ${r.name||''}, so the report was added there. `:'';
 function IssueForm({token,territories,mode,languages,onDone}:{token:string;territories:{id:string;number:string;name:string}[]|null;mode:ReportMode;languages:string[];onDone?:()=>void}){
- const [f,setF]=React.useState({territory:'',kind:'issue' as 'issue'|'language',language:'',household:'',details:'',reporter:'',website:''});
+ const [f,setF]=React.useState({territory:'',kind:'issue' as Kind,language:'',household:'',details:'',reporter:'',website:''});
  const [spot,setSpot]=React.useState<Spot|null>(null),[locating,setLocating]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[sent,setSent]=React.useState<string|null>(null);
- const language=mode==='issues_language'&&f.kind==='language';
+ const language=mode==='issues_language'&&f.kind==='language',optional=language||f.kind==='do_not_call';
  const locate=()=>{
   if(!navigator.geolocation){setError('This browser cannot share a location. Describe the place instead.');return;}
   setLocating(true);setError('');
@@ -77,12 +82,12 @@ function IssueForm({token,territories,mode,languages,onDone}:{token:string;terri
    {enableHighAccuracy:true,timeout:LOCATE_TIMEOUT,maximumAge:0});
  };
  const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;if(territories&&!f.territory&&!spot){setError('Choose the territory, or get your location first.');return;}if(language&&!f.language){setError('Choose the language.');return;}setBusy(true);setError('');
-  try{const r=await api.submitIssue(token,{...f,kind:language?'language':'issue',territory:territories?f.territory||null:null,...where(spot)});setSent(sentTo(r));onDone?.();}
+  try{const r=await api.submitIssue(token,{...f,kind:sendKind(f.kind,language),territory:territories?f.territory||null:null,...where(spot)});setSent(sentTo(r));onDone?.();}
   catch(err){setError(readable(err));}finally{setBusy(false);}};
- if(sent!==null)return <div role="status" className="stack"><h2>{'Thank you'}</h2><p>{sent+'The territory servant and the next publisher will see it.'}</p><Button onClick={()=>{setSent(null);setSpot(null);setF({...f,household:'',details:''});}}>{'Report another'}</Button></div>;
+ if(sent!==null)return <div role="status" className="stack"><h2>{'Thank you'}</h2><p>{sent+'The territory servant checks it first. Once approved, the next publisher sees it on the card.'}</p><Button onClick={()=>{setSent(null);setSpot(null);setF({...f,household:'',details:''});}}>{'Report another'}</Button></div>;
  return <form className="stack" onSubmit={e=>void submit(e)} aria-busy={busy}>
   <fieldset className="stack" disabled={busy}>
-   {mode==='issues_language'&&<Segmented label={'What are you reporting?'} value={f.kind} options={KINDS} onChange={v=>setF({...f,kind:v==='language'?'language':'issue'})}/>}
+   <Segmented label={'What is the note?'} value={f.kind} options={KINDS.filter(k=>k.value!=='language'||mode==='issues_language')} onChange={v=>setF({...f,kind:kindOf(v)})}/>
    {language&&<Combobox label={'Language spoken'} value={f.language} options={languages.map(l=>({value:l,label:l}))} clearLabel={'Choose the language'} onChange={v=>setF({...f,language:v})}/>}
    {territories&&<Combobox label={'Territory'} value={f.territory} options={territories.map(t=>({value:t.id,label:t.number+' · '+t.name}))} clearLabel={'Choose a territory (or get your location)'} onChange={v=>setF({...f,territory:v})}/>}
    <div className="tm-inset-box stack">
@@ -90,7 +95,7 @@ function IssueForm({token,territories,mode,languages,onDone}:{token:string;terri
     {spot?<p>{`Location saved (±${Math.round(spot.accuracy)} m). `}<a href={mapsLink(spot.lat,spot.lng)} target="_blank" rel="noreferrer">{'Check on the map'}</a></p>:<p className="muted">{'Helps the next publisher find the exact house, and sends the report to the territory that holds this place.'}</p>}
    </div>
    <Field label={"House or household"} hint="For example: House 14, blue gate.">{p=><input {...p} className="tm-inset" maxLength={150} value={f.household} onChange={e=>setF({...f,household:e.target.value})}/>}</Field>
-   <Field label={language?'Anything else? (optional)':'What should others know?'}>{p=><textarea {...p} className="tm-inset" required={!language} minLength={language?0:DETAILS_MIN} maxLength={2000} rows={4} value={f.details} onChange={e=>setF({...f,details:e.target.value})}/>}</Field>
+   <Field label={optional?'Anything else? (optional)':'What should others know?'}>{p=><textarea {...p} className="tm-inset" required={!optional} minLength={optional?0:DETAILS_MIN} maxLength={2000} rows={4} value={f.details} onChange={e=>setF({...f,details:e.target.value})}/>}</Field>
    <Field label={"Your name (optional)"}>{p=><input {...p} className="tm-inset" maxLength={120} autoComplete="name" value={f.reporter} onChange={e=>setF({...f,reporter:e.target.value})}/>}</Field>
    <label className="sr-only" aria-hidden="true">{'Leave this empty'}<input tabIndex={-1} autoComplete="off" value={f.website} onChange={e=>setF({...f,website:e.target.value})}/></label>
   </fieldset>

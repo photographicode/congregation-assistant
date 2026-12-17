@@ -177,8 +177,16 @@
         "number": "2",
         "locality": "Seethapal",
         "points": [
-          { "name": "Agri Field", "lng": 76.2944, "lat": 9.9624 },
-          { "name": "Coconut Field", "lng": 76.2925, "lat": 9.9605 }
+          {
+            "name": "Agri Field",
+            "lng": 76.2944,
+            "lat": 9.9624
+          },
+          {
+            "name": "Coconut Field",
+            "lng": 76.2925,
+            "lat": 9.9605
+          }
         ],
         "geometry": {
           "type": "Polygon",
@@ -284,5 +292,51 @@
         "submitted": true
       }
     ]
-  }
+  },
+  "fieldNotes": [
+    {
+      "territory": 3,
+      "kind": "do_not_call",
+      "household": "House 22, green gate",
+      "details": "Asked not to be visited again.",
+      "reporter": "Mary",
+      "lat": 9.9318,
+      "lng": 76.2669,
+      "language": null,
+      "approved": false
+    },
+    {
+      "territory": 5,
+      "kind": "language",
+      "household": "Shop beside the bakery",
+      "details": "Owner speaks Tamil; mornings are best.",
+      "reporter": "Joseph",
+      "lat": 9.9341,
+      "lng": 76.2702,
+      "language": "Tamil",
+      "approved": false
+    },
+    {
+      "territory": 3,
+      "kind": "issue",
+      "household": "Lane behind the temple",
+      "details": "Gate locked after 6 pm; use the side road.",
+      "reporter": "Anna",
+      "lat": null,
+      "lng": null,
+      "language": null,
+      "approved": false
+    },
+    {
+      "territory": 7,
+      "kind": "do_not_call",
+      "household": "Flat 4A, Palm Court",
+      "details": "Asked not to be visited.",
+      "reporter": "Ravi",
+      "lat": null,
+      "lng": null,
+      "language": null,
+      "approved": true
+    }
+  ]
 }

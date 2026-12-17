@@ -3,7 +3,7 @@ import {z} from 'zod';
 import {demo,rpc} from './client';
 import {territoryUrl} from './territory-site';
 import seed from './territory-demo.json';
-import {addDays,reportModeSchema,roleSchema,today,workspaceDataSchema,type Assignment,type Issue,type ReportMode,type Territory,type WorkspaceData} from './territory-model';
+import {addDays,reportKindSchema,reportModeSchema,roleSchema,today,workspaceDataSchema,type Assignment,type Issue,type ReportKind,type ReportMode,type Territory,type WorkspaceData} from './territory-model';
 
 const workspaceList=z.array(z.object({id:z.string(),name:z.string(),role:roleSchema}));
 type WorkspaceSummary=z.infer<typeof workspaceList>[number];
@@ -15,7 +15,7 @@ type OwnerOverview=z.infer<typeof ownerSchema>;
 const reportSettings={report_mode:reportModeSchema.default('issues'),languages:z.array(z.string()).default([])};
 const publicFormSchema=z.object({workspace:z.string(),...reportSettings,territories:z.array(z.object({id:z.string(),number:z.string(),name:z.string()}))});
 const publicTerritorySchema=z.object({id:z.string(),number:z.string(),name:z.string(),notes:z.string(),image:z.string().nullable(),map_url:z.string().nullable().default(null),workspace:z.string(),...reportSettings,
- reports:z.array(z.object({kind:z.enum(['issue','language']).default('issue'),language:z.string().nullable().default(null),household:z.string(),details:z.string(),lat:z.number().nullable(),lng:z.number().nullable(),created_at:z.string()}))});
+ reports:z.array(z.object({kind:reportKindSchema.default('issue'),language:z.string().nullable().default(null),household:z.string(),details:z.string(),lat:z.number().nullable(),lng:z.number().nullable(),created_at:z.string()}))});
 export type PublicTerritory=z.infer<typeof publicTerritorySchema>;
 
 // ---- Fictional demo -------------------------------------------------------------------------------
@@ -25,8 +25,10 @@ const sample=(():WorkspaceData&{images:Record<string,string>}=>{
  const territories:Territory[]=seed.names.map((name,i)=>({id:'demo-t'+(i+1),number:String(i+1),name,notes:notes[String(i+1)]||'',thumb:null,has_image:false,has_boundary:false,map_url:seed.mapUrl,share_token:'demo-share-'+(i+1),updated_at:now,review_comment:'',review_comment_at:null,review_ok_at:null}));
  const assignments:Assignment[]=seed.assignments.map(a=>({id:id(),territory_id:'demo-t'+a.territory,publisher:a.publisher,taken_on:addDays(d,-a.takenDaysAgo),due_on:addDays(d,seed.dueDays-a.takenDaysAgo),returned_on:a.returnedDaysAgo===null?null:addDays(d,-a.returnedDaysAgo)}));
  const {territory,...issue}=seed.issue;
- const reports:Issue[]=[{...issue,kind:'issue',language:null,id:id(),territory_id:'demo-t'+territory,created_at:now,resolved_at:null},
-  ...seed.languageFinds.map(f=>({...f,kind:'language' as const,id:id(),territory_id:'demo-t'+f.territory,reporter:'',lat:null,lng:null,accuracy:null,created_at:now,resolved_at:null}))];
+ const reports:Issue[]=[{...issue,kind:'issue',language:null,id:id(),territory_id:'demo-t'+territory,created_at:now,resolved_at:null,approved_at:now},
+  ...seed.languageFinds.map(f=>({...f,kind:'language' as const,id:id(),territory_id:'demo-t'+f.territory,reporter:'',lat:null,lng:null,accuracy:null,created_at:now,resolved_at:null,approved_at:now})),
+  // Field notes waiting for the admin, one of each kind, so the demo shows the approve step.
+  ...seed.fieldNotes.map(f=>({...f,kind:f.kind as ReportKind,language:f.language||null,id:id(),territory_id:'demo-t'+f.territory,accuracy:null,created_at:now,resolved_at:null,approved_at:f.approved?now:null}))];
  return {workspace:{id:'demo-ws',name:'River Park Congregation',due_days:seed.dueDays,recent_days:seed.recentDays,report_token:'demo',report_mode:'issues_language',languages:seed.languages,review_state:new URLSearchParams(location.search).get('demo')==='review'?'review':'none',review_round:0,drive_url:null,full_map_url:null,full_map_name:null,full_map_at:null,stage:null},role:'admin',members:[{email:'overseer@example.invalid',role:'admin'},{email:'helper@example.invalid',role:'viewer'}],territories,assignments,reports,images:{}};
 })();
 const demoOwner:OwnerOverview={workspaces:[{id:'demo-ws',name:'River Park Congregation',created_at:new Date().toISOString(),admins:['overseer@example.invalid'],territories:seed.names.length}],
@@ -76,6 +78,12 @@ export async function resolveIssue(issue:string,resolved:boolean){
  if(!demo){await rpc('tm_resolve_report',{p_id:issue,p_resolved:resolved});return;}
  const row=sample.reports.find(r=>r.id===issue);if(row)row.resolved_at=resolved?new Date().toISOString():null;
 }
+/** Admins: edit a publisher's note and approve it, so it shows on the shared card (approve false takes it off again). */
+export async function reviewIssue(issue:string,approve:boolean,edit:{household:string;details:string;language:string|null}){
+ if(!demo){await rpc('tm_review_report',{p_id:issue,p_approve:approve,p_household:edit.household,p_details:edit.details,p_language:edit.language});return;}
+ const row=sample.reports.find(r=>r.id===issue);if(!row)return;
+ Object.assign(row,{household:edit.household.trim(),details:edit.details.trim(),language:row.kind==='language'?edit.language:null,approved_at:approve?row.approved_at||new Date().toISOString():null});
+}
 export async function deleteIssue(issue:string){if(demo)sample.reports=sample.reports.filter(r=>r.id!==issue);else await rpc('tm_delete_report',{p_id:issue});}
 export async function saveSettings(ws:string,s:{name:string;dueDays:number;recentDays:number;rotate:boolean}){
  if(!demo){await rpc('tm_save_settings',{p_ws:ws,p_name:s.name,p_due_days:s.dueDays,p_recent_days:s.recentDays,p_rotate_report_link:s.rotate});return;}
@@ -123,10 +131,10 @@ export async function publicForm(token:string){
  return publicFormSchema.parse(await rpc('tm_public_form',{p_token:token}));
 }
 export async function publicTerritory(token:string):Promise<PublicTerritory>{
- if(demo){const t=sample.territories.find(x=>x.share_token===token)??sample.territories.find(x=>x.number==='3');if(!t)throw Error('Demo territory missing');return {id:t.id,number:t.number,name:t.name,notes:t.notes,map_url:t.map_url,image:sample.images[t.id]||null,workspace:sample.workspace.name,report_mode:sample.workspace.report_mode,languages:sample.workspace.languages,reports:sample.reports.filter(r=>r.territory_id===t.id&&(!r.resolved_at||r.kind==='language'))};}
+ if(demo){const t=sample.territories.find(x=>x.share_token===token)??sample.territories.find(x=>x.number==='3');if(!t)throw Error('Demo territory missing');return {id:t.id,number:t.number,name:t.name,notes:t.notes,map_url:t.map_url,image:sample.images[t.id]||null,workspace:sample.workspace.name,report_mode:sample.workspace.report_mode,languages:sample.workspace.languages,reports:sample.reports.filter(r=>r.territory_id===t.id&&r.approved_at!==null&&(!r.resolved_at||r.kind!=='issue'))};}
  return publicTerritorySchema.parse(await rpc('tm_public_territory',{p_token:token}));
 }
-type ReportInput={territory:string|null;kind:'issue'|'language';language:string;household:string;details:string;reporter:string;lat:number|null;lng:number|null;accuracy:number|null;website:string};
+type ReportInput={territory:string|null;kind:ReportKind;language:string;household:string;details:string;reporter:string;lat:number|null;lng:number|null;accuracy:number|null;website:string};
 const reportResult=z.object({number:z.string().optional(),name:z.string().optional(),moved:z.boolean().optional()}).passthrough();
 /** Sends a report. With a location inside a territory outline the server files it under that territory (moved: true). */
 export async function submitIssue(token:string,r:ReportInput){
@@ -140,8 +148,8 @@ export async function submitIssue(token:string,r:ReportInput){
 }
 function demoSubmitIssue(token:string,r:ReportInput){
  const territory=r.territory||sample.territories.find(t=>t.share_token===token)?.id;if(!territory)fail('Choose a territory from the list.');
- const details=r.details.trim()||(r.kind==='language'?'Speaks '+r.language:'');
- sample.reports.unshift({id:id(),territory_id:territory!,kind:r.kind,language:r.kind==='language'?r.language:null,household:r.household,details,reporter:r.reporter,lat:r.lat,lng:r.lng,accuracy:r.accuracy,created_at:new Date().toISOString(),resolved_at:null});
+ const details=r.details.trim()||{language:'Speaks '+r.language,do_not_call:'Asked not to be visited',issue:''}[r.kind];
+ sample.reports.unshift({id:id(),territory_id:territory!,kind:r.kind,language:r.kind==='language'?r.language:null,household:r.household,details,reporter:r.reporter,lat:r.lat,lng:r.lng,accuracy:r.accuracy,created_at:new Date().toISOString(),resolved_at:null,approved_at:null});
  return {};
 }
 export async function submitApplication(f:{name:string;email:string;admin:string;congregation:string;phone:string;website:string}){

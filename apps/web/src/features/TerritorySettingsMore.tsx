@@ -18,7 +18,14 @@ export const shareNote=(mode:ReportMode)=>mode==='issues_language'
 /** The fictional demo: what it holds, that the look can change, and where a congregation asks for its own. Sign-in is on the main page only. */
 export function DemoBanner({count,onDisplay}:{count:number;onDisplay:()=>void}){
  return <section className="tm-raised stack tm-demo" aria-label={'About this demo'}>
-  <p><strong>{`Fictional demo with ${count} territory cards.`}</strong>{' Assign and return territories, open a card, read the issues and language finds, and export the S-13. Nothing here is saved.'}</p>
+  <p><strong>{`Fictional demo with ${count} territory cards.`}</strong>{' Every feature works here, and nothing is saved:'}</p>
+  <ul className="tm-demo-list">
+   <li>{'Dashboard: where each territory is, coverage, field notes and each publisher’s record (admins only).'}</li>
+   <li>{'Territories: assign and return a card, open it, share its link for reference, download the card.'}</li>
+   <li>{'Issues: approve or edit the field notes publishers sent, such as a do-not-call house.'}</li>
+   <li>{'Settings: S-13 export, languages for field notes, admins and viewers, theme.'}</li>
+  </ul>
+  <p>{'See the other sides: '}<a href={api.shareLink('demo-share-3')}>{'a shared card, as a publisher'}</a>{' · '}<a href={territoryUrl('territory&demo=review')}>{'the congregation’s card review'}</a>{' · '}<a href={territoryUrl('territory&demo=owner')}>{'the owner’s requests and checks'}</a></p>
   <p>{'Theme options are available: light, dark or automatic, in a soft or glass style. '}<button type="button" className="tm-link" onClick={onDisplay}>{'Change the theme'}</button></p>
   <p className="muted">{'To use it for your congregation, go to the '}<a href={territoryUrl()}>{'main page'}</a>{' and sign in or request a workspace there.'}</p>
  </section>;

@@ -11,8 +11,12 @@ const territorySchema=z.object({id:z.string(),number:z.string(),name:z.string(),
  // The admin's comment while the cards are in review; older servers send none.
  review_comment:z.string().default(''),review_comment_at:z.string().nullable().default(null),review_ok_at:z.string().nullable().default(null)});
 const assignmentSchema=z.object({id:z.string(),territory_id:z.string(),publisher:z.string(),taken_on:z.string(),due_on:z.string(),returned_on:z.string().nullable()});
-// kind 'language' marks a house where a language is spoken (language search); older servers send no kind.
-const issueSchema=z.object({id:z.string(),territory_id:z.string(),kind:z.enum(['issue','language']).default('issue'),language:z.string().nullable().default(null),household:z.string(),details:z.string(),reporter:z.string(),lat:z.number().nullable(),lng:z.number().nullable(),accuracy:z.number().nullable(),created_at:z.string(),resolved_at:z.string().nullable()});
+// kind 'language' marks a house where a language is spoken (language search), 'do_not_call' a householder who asked
+// not to be visited; older servers send no kind.
+export const reportKindSchema=z.enum(['issue','language','do_not_call']);
+export type ReportKind=z.infer<typeof reportKindSchema>;
+// approved_at null: a publisher's note waiting for an admin. Servers before 2026-12-18 send none: every note shows.
+const issueSchema=z.object({id:z.string(),territory_id:z.string(),kind:reportKindSchema.default('issue'),language:z.string().nullable().default(null),household:z.string(),details:z.string(),reporter:z.string(),lat:z.number().nullable(),lng:z.number().nullable(),accuracy:z.number().nullable(),created_at:z.string(),resolved_at:z.string().nullable(),approved_at:z.string().nullable().optional()});
 export const workspaceDataSchema=z.object({
  workspace:z.object({id:z.string(),name:z.string(),due_days:z.number(),recent_days:z.number(),report_token:z.string(),report_mode:reportModeSchema.default('issues'),languages:z.array(z.string()).default([]),
   // Card review (none: no review), the request's milestone (null: no request), and the Google Drive folder and full map links.
@@ -94,10 +98,14 @@ export function canonicalName(typed:string,names:string[]){
 }
 
 /** Heading for a report: the language and house for a language find, otherwise the house. */
-export function reportTitle(r:{kind?:'issue'|'language';language?:string|null;household:string}){
+export function reportTitle(r:{kind?:ReportKind;language?:string|null;household:string}){
  if(r.kind==='language')return `${r.language||'Language'} speaker`+(r.household?' · '+r.household:'');
+ if(r.kind==='do_not_call')return 'Do not call'+(r.household?' · '+r.household:'');
  return r.household||'Reported issue';
 }
+
+/** A publisher's note that no admin has approved yet; it stays off the shared card. */
+export const waiting=(r:{approved_at?:string|null})=>r.approved_at===null;
 
 /** A territory request's milestones, in order; the owner moves it along and the congregation follows on its tracking link. */
 export const MILESTONES=['Request received','Accepted','Territories drawn','Cards and full map made','Ready for use'] as const;

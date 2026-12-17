@@ -3,9 +3,9 @@
 import React from 'react';
 import {TriangleAlert} from 'lucide-react';
 import {Chip} from '../../../../packages/ui/components';
-import {addDays,daysBetween,FILTERS,fmt,serviceYearLabel,serviceYearOf,STATUS_LABEL,summarize,today,type Filter,type Status,type Summary,type Territory,type WorkspaceData} from './territory-model';
+import {addDays,daysBetween,FILTERS,fmt,serviceYearLabel,serviceYearOf,STATUS_LABEL,summarize,today,waiting,type Filter,type Status,type Summary,type Territory,type WorkspaceData} from './territory-model';
 
-const DUE_SOON_DAYS=14,DASH_ISSUES=6,MONTHS=12,IDLE_ROWS=5,PERCENT=100,MONTH_END=7;
+const DUE_SOON_DAYS=14,DASH_ISSUES=6,MONTHS=12,IDLE_ROWS=5,PERCENT=100,MONTH_END=7,PUBLISHER_ROWS=8;
 // Fixed categorical order; colours live in territory.css as --tm-s1..--tm-s4 (validated light and dark).
 const STATUS_ORDER:Status[]=['in_use','available','recent','never'];
 // Each headline tile carries its chart colour, so the numbers and the charts read as one.
@@ -85,11 +85,46 @@ function LongestIdle({items,open}:{items:Item[];open:(id:string)=>void}){
  </section>;
 }
 
-export function Dashboard({d,show,openTerritory}:Props){
+/** What publishers noted, by kind: waiting notes first, then what shows on the cards. */
+function FieldNotes({d,show}:{d:WorkspaceData;show:()=>void}){
+ const open=d.reports.filter(r=>!r.resolved_at||r.kind!=='issue');
+ const live=open.filter(r=>!waiting(r)),langs=[...new Set(live.filter(r=>r.kind==='language').map(r=>r.language||'Other'))];
+ const rows=[{label:'Waiting for your approval',n:open.filter(waiting).length,tone:'tm-danger'},{label:'Do not call',n:live.filter(r=>r.kind==='do_not_call').length,tone:'tm-s1'},
+  {label:'Other open notes',n:live.filter(r=>r.kind==='issue').length,tone:'tm-s2'},...langs.map(l=>({label:'Speaks '+l,n:live.filter(r=>r.kind==='language'&&(r.language||'Other')===l).length,tone:'tm-s3'}))];
+ const max=Math.max(1,...rows.map(r=>r.n));
+ return <section className="tm-raised stack tm-chart">
+  <h2>{'Field notes'}</h2>
+  <ul className="tm-bars">{rows.map(r=><li key={r.label}><button type="button" onClick={show}>
+   <span className="tm-bar-label">{r.label}</span>
+   <span className="tm-bar-track"><span ref={sized(r.n/max*PERCENT)} className={'tm-bar '+r.tone}/></span>
+   <span className="tm-bar-value">{r.n}</span>
+  </button></li>)}</ul>
+  <p className="muted">{'Publishers add notes from the shared card. A note shows on the card only after you approve it in Issues.'}</p>
+ </section>;
+}
+
+/** Each publisher's record: cards worked, with them now, and returned after the due date. */
+function Publishers({d}:{d:WorkspaceData}){
+ const names=[...new Set(d.assignments.map(a=>a.publisher))];
+ const rows=names.map(n=>{const mine=d.assignments.filter(a=>a.publisher===n);
+  return {n,worked:mine.length,out:mine.filter(a=>!a.returned_on).length,late:mine.filter(a=>a.returned_on&&a.returned_on>a.due_on).length};})
+  .sort((a,b)=>b.worked-a.worked||a.n.localeCompare(b.n)).slice(0,PUBLISHER_ROWS);
+ const max=Math.max(1,...rows.map(r=>r.worked));
+ return <section className="tm-raised stack tm-chart">
+  <h2>{'Publishers'}</h2>
+  {rows.length?<ul className="tm-bars">{rows.map(r=><li key={r.n}><span className="tm-bar-row">
+   <span className="tm-bar-label">{r.n}</span>
+   <span className="tm-bar-track"><span ref={sized(r.worked/max*PERCENT)} className="tm-bar tm-s1"/></span>
+   <span className="tm-bar-value">{`${r.worked} worked`+(r.out?` · ${r.out} out`:'')+(r.late?` · ${r.late} late`:'')}</span>
+  </span></li>)}</ul>:<p className="muted">{'No territory has been given out yet.'}</p>}
+ </section>;
+}
+
+export function Dashboard({d,show,openTerritory,openNotes}:Props&{openNotes:()=>void}){
  const now=today();
  const items=d.territories.map(t=>({t,s:summarize(t.id,d.assignments,d.workspace.recent_days,now)}));
  const count=(f:Filter)=>items.filter(({s})=>f==='all'||(f==='overdue'?s.overdue:s.status===f)).length;
- const openIssues=d.reports.filter(r=>r.kind!=='language'&&!r.resolved_at);
+ const openIssues=d.reports.filter(r=>r.kind==='issue'&&!r.resolved_at&&!waiting(r));
  const due=items.filter(({s})=>s.open&&s.open.due_on<=addDays(now,DUE_SOON_DAYS)).sort((a,b)=>a.s.open!.due_on.localeCompare(b.s.open!.due_on));
  const name=(id:string)=>{const t=d.territories.find(x=>x.id===id);return t?`${t.number} · ${t.name}`:'';};
  return <div className="stack">
@@ -100,6 +135,8 @@ export function Dashboard({d,show,openTerritory}:Props){
    <Coverage d={d} items={items}/>
    <MonthlyActivity d={d}/>
    <LongestIdle items={items} open={openTerritory}/>
+   <FieldNotes d={d} show={openNotes}/>
+   <Publishers d={d}/>
   </div>
   <div className="tm-two">
    <section className="tm-raised stack"><h2>{'Due soon and overdue'}</h2>
