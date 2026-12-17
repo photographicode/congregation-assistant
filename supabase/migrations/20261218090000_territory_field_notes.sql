@@ -26,7 +26,7 @@ begin
  return jsonb_build_object('id',t.id,'number',t.number,'name',t.name,'notes',t.notes,'image',t.image,'map_url',t.map_url,
   'workspace',w.name,'report_mode',w.report_mode,'languages',to_jsonb(w.languages),
   'reports',(select coalesce(jsonb_agg(jsonb_build_object('kind',kind,'language',language,'household',household,'details',details,'lat',lat,'lng',lng,'created_at',created_at) order by created_at desc),'[]'::jsonb)
-   from public.tm_reports where territory_id=t.id and approved_at is not null and (resolved_at is null or kind in('language','do_not_call'))));
+   from public.tm_reports where territory_id=t.id and approved_at is not null and (resolved_at is null or kind='language')));
 end $$;
 
 create or replace function public.tm_submit_report_v2(p_token text,p_territory uuid,p_kind text,p_language text,p_household text,p_details text,p_reporter text,p_lat double precision,p_lng double precision,p_accuracy real,p_website text default '') returns jsonb language plpgsql security definer set search_path='' as $$

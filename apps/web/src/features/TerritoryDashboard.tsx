@@ -87,7 +87,7 @@ function LongestIdle({items,open}:{items:Item[];open:(id:string)=>void}){
 
 /** What publishers noted, by kind: waiting notes first, then what shows on the cards. */
 function FieldNotes({d,show}:{d:WorkspaceData;show:()=>void}){
- const open=d.reports.filter(r=>!r.resolved_at||r.kind!=='issue');
+ const open=d.reports.filter(r=>!r.resolved_at||r.kind==='language');
  const live=open.filter(r=>!waiting(r)),langs=[...new Set(live.filter(r=>r.kind==='language').map(r=>r.language||'Other'))];
  const rows=[{label:'Waiting for your approval',n:open.filter(waiting).length,tone:'tm-danger'},{label:'Do not call',n:live.filter(r=>r.kind==='do_not_call').length,tone:'tm-s1'},
   {label:'Other open notes',n:live.filter(r=>r.kind==='issue').length,tone:'tm-s2'},...langs.map(l=>({label:'Speaks '+l,n:live.filter(r=>r.kind==='language'&&(r.language||'Other')===l).length,tone:'tm-s3'}))];
