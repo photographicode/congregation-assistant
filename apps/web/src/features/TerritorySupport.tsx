@@ -19,7 +19,7 @@ export function Donate(){
   <h2 id="tm-donate-title"><Heart aria-hidden="true"/>{'Free to use, kept going by donations'}</h2>
   <p>{'Congregation Assistant is free software, run entirely on voluntary donations. If you wish to help, scan the code with any UPI app (Google Pay, PhonePe, Paytm, BHIM). Any amount helps; nothing is required.'}</p>
   <div className="tm-donate-row">
-   {qr?<img src={qr} width={QR_SIZE} height={QR_SIZE} alt={`UPI QR code to donate to ${UPI_ID}`}/>:<span className="tm-donate-qr" aria-hidden="true"/>}
+   {qr?<img className="tm-donate-qr" src={qr} width={QR_SIZE} height={QR_SIZE} alt={`UPI QR code to donate to ${UPI_ID}`}/>:<span className="tm-donate-qr" aria-hidden="true"/>}
    <div className="stack">
     <p><strong>{'UPI ID: '}</strong><code>{UPI_ID}</code></p>
     <a className="button primary" href={UPI_LINK}>{'Pay with a UPI app'}</a>
