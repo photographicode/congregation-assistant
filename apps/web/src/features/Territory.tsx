@@ -111,7 +111,7 @@ const OWNER_TABS:{id:OwnerTab;label:string;icon:React.ReactNode}[]=[{id:'overvie
 /** What territory owners see after signing in: requests from the public form, the generator, and every workspace. */
 function OwnerHome({onSignOut}:{onSignOut:()=>void}){
  const [tab,setTab]=React.useState<OwnerTab>('overview'),[notice,setNotice]=React.useState('');
- return <div className="tm tm-shell">
+ return <div className="tm tm-shell tm-glass">
   <header className="tm-top">
    <div className="tm-title"><span className="tm-mark"><ShieldCheck/></span><div><strong>{'Territory owner'}</strong><small>{'Requests, cards and workspaces'+(demo?' · Fictional demo':'')}</small></div></div>
    <div className="tm-top-actions"><a className="button" href={generatorUrl()} target="tm-generator"><Wand2/><span>{'Generator'}</span></a><a className="button" href={territoryUrl('territory&public')} target="_blank" rel="noreferrer"><ExternalLink/><span>{'Public page'}</span></a>{!standalone()&&<a className="button tm-back" href={mainAppUrl()} aria-label={'Back to Congregation Assistant'}><ArrowLeft/><span>{'Congregation Assistant'}</span></a>}<Button onClick={onSignOut} aria-label={'Sign out'}><LogOut/></Button></div>
