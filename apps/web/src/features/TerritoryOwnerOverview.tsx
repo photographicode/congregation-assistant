@@ -1,62 +1,65 @@
-// Owner overview: what needs attention across territory requests and workspaces, at a glance.
+// Owner Today board: where every request stands in the workflow, and the one next action for each.
 import React from 'react';
-import {useQuery} from '@tanstack/react-query';
-import {ArrowRight,Building2,FileUp,Inbox,Wand2} from 'lucide-react';
-import {Chip} from '../../../../packages/ui/components';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
+import {ArrowRight,Building2,Copy,ExternalLink,Send} from 'lucide-react';
+import {Button} from '../../../../packages/ui/components';
 import * as api from './territory-api';
-import {generatorUrl} from './territory-site';
-import {helpSummary} from './help-summary';
+import {pipeline,STEPS,type PipelineItem,type Step} from './owner-pipeline';
 
-const RECENT=5;
 type Go=(tab:'requests'|'workspaces')=>void;
-const STATUS_TEXT:Record<api.HelpStatus,string>={new:'New',in_progress:'In progress',done:'Done',declined:'Declined'};
-const STATUS_TONE:Record<api.HelpStatus,'default'|'warn'|'ok'|'danger'>={new:'warn',in_progress:'default',done:'ok',declined:'danger'};
 
-const headline=(n:number)=>n?`${n} new ${n===1?'request':'requests'} waiting`:'No new requests';
-function workspaceSummary(o:Awaited<ReturnType<typeof api.ownerOverview>>|undefined){
- const ws=o?.workspaces||[];
- return {workspaces:ws.length,territories:ws.reduce((n,w)=>n+w.territories,0),pendingWs:(o?.applications||[]).filter(a=>a.status==='pending').length};
-}
-
-export function TerritoryOwnerOverview({go}:{go:Go}){
- const help=useQuery({queryKey:['tm','help'],queryFn:api.helpRequests});
- const owner=useQuery({queryKey:['tm','owner'],queryFn:api.ownerOverview});
- const rows=help.data||[];
- const s=helpSummary(rows,Date.now());
- const {workspaces:wsCount,territories,pendingWs}=workspaceSummary(owner.data);
- return <section className="stack tm-overview">
-  <div className="tm-ov-hero tm-raised">
-   <div><p className="tm-eyebrow">{'Territory owner'}</p><h2>{headline(s.newCount)}</h2>
-    <p className="muted">{`${s.thisWeek} this week · ${s.inProgress} in progress · ${s.done} done`}</p></div>
-   <div className="actions"><button type="button" className="button primary" onClick={()=>go('requests')}><Inbox/>{'Open requests'}</button><a className="button" href={generatorUrl()} target="tm-generator"><Wand2/>{'Generator'}</a></div>
-  </div>
-  <div className="tm-ov-kpis">
-   <Tile label={'New requests'} value={s.newCount} warn={s.newCount>0}/>
-   <Tile label={'In progress'} value={s.inProgress}/>
-   <Tile label={'With boundary files'} value={s.withFiles}/>
-   <Tile label={'Workspaces'} value={wsCount} note={pendingWs?`${pendingWs} waiting for approval`:undefined}/>
-   <Tile label={'Territories kept'} value={territories}/>
-  </div>
-  {(help.error||owner.error)&&<p role="alert">{'Some figures could not load. Open Requests or Workspaces to retry.'}</p>}
-  <Recent rows={rows} loading={help.isLoading} go={go}/>
-  {pendingWs>0&&<button type="button" className="tm-raised tm-ov-alert" onClick={()=>go('workspaces')}><Building2/>{`${pendingWs} territory workspace ${pendingWs===1?'request is':'requests are'} waiting for approval`}<ArrowRight/></button>}
- </section>;
-}
-
-function Recent({rows,loading,go}:{rows:api.HelpRequest[];loading:boolean;go:Go}){
- const recent=rows.slice(0,RECENT);
- return <div className="tm-raised stack">
-  <div className="tm-section-head"><h3>{'Latest requests'}</h3><button type="button" className="button" onClick={()=>go('requests')}>{'All requests'}<ArrowRight/></button></div>
-  {loading&&<p className="muted">{'Loading…'}</p>}
-  {!loading&&!recent.length&&<p className="muted">{'No requests yet. They arrive from the territory request form.'}</p>}
-  <ul className="tm-ov-list">{recent.map(r=><li key={r.id}><button type="button" onClick={()=>go('requests')}>
-   <span className="tm-ov-main"><strong>{r.congregation_name}</strong><small className="muted">{`${r.contact_name} · ${new Date(r.created_at).toLocaleDateString(undefined,{dateStyle:'medium'})}`}</small></span>
-   {r.files.length>0&&<span className="tm-ov-file" aria-label={`${r.files.length} boundary files`}><FileUp/>{r.files.length}</span>}
-   <Chip tone={STATUS_TONE[r.status]}>{STATUS_TEXT[r.status]}</Chip>
-  </button></li>)}</ul>
+const headline=(mine:number)=>mine?`${mine} ${mine===1?'congregation needs':'congregations need'} your check`:'Nothing waits for you';
+function Hero({mine,ws,go}:{mine:number;ws:{territories:number}[];go:Go}){
+ return <div className="tm-ov-hero tm-raised">
+  <div><p className="tm-eyebrow">{'Today'}</p><h2>{headline(mine)}</h2>
+   <p className="muted">{`${ws.length} workspaces · ${ws.reduce((n,w)=>n+w.territories,0).toLocaleString()} territories kept`}</p></div>
+  <div className="actions"><button type="button" className="button" onClick={()=>go('requests')}>{'All requests'}<ArrowRight/></button></div>
  </div>;
 }
 
-function Tile({label,value,note,warn}:{label:string;value:number;note?:string;warn?:boolean}){
- return <div className={'tm-raised tm-ov-tile'+(warn?' warn':'')}><span className="muted">{label}</span><strong>{value.toLocaleString()}</strong>{note&&<small className="muted">{note}</small>}</div>;
+export function TerritoryOwnerOverview({go,notify}:{go:Go;notify:(m:string)=>void}){
+ const help=useQuery({queryKey:['tm','help'],queryFn:api.helpRequests});
+ const reviews=useQuery({queryKey:['tm','request-ws'],queryFn:api.requestWorkspaces,retry:false});
+ const owner=useQuery({queryKey:['tm','owner'],queryFn:api.ownerOverview});
+ const items=pipeline(help.data??[],reviews.data??[]);
+ const pendingWs=(owner.data?.applications??[]).filter(a=>a.status==='pending').length;
+ const mine=items.filter(i=>i.step==='check').length;
+ return <section className="stack tm-overview">
+  <Hero mine={mine} ws={owner.data?.workspaces??[]} go={go}/>
+  <div className="tm-ov-kpis">{STEPS.map(s=><div key={s.id} className={'tm-raised tm-ov-tile'+(s.id==='check'&&mine?' warn':'')}><span className="muted">{s.label}</span><strong>{items.filter(i=>i.step===s.id).length}</strong></div>)}</div>
+  <Status error={Boolean(help.error||owner.error)} loading={help.isLoading} empty={!items.length}/>
+  {STEPS.map(s=><StepList key={s.id} step={s.id} items={items.filter(i=>i.step===s.id)} go={go} notify={notify}/>)}
+  {pendingWs>0&&<button type="button" className="tm-raised tm-ov-alert" onClick={()=>go('workspaces')}><Building2/>{`${pendingWs} workspace ${pendingWs===1?'request is':'requests are'} waiting for approval`}<ArrowRight/></button>}
+ </section>;
+}
+
+function Status({error,loading,empty}:{error:boolean;loading:boolean;empty:boolean}){
+ if(error)return <p role="alert">{'Some figures could not load. Open Requests or Workspaces to retry.'}</p>;
+ if(loading)return <p className="muted">{'Loading…'}</p>;
+ return empty?<p className="muted">{'No requests yet. They arrive from the territory request form.'}</p>:null;
+}
+
+function StepList({step,items,go,notify}:{step:Step;items:PipelineItem[];go:Go;notify:(m:string)=>void}){
+ const s=STEPS.find(x=>x.id===step);
+ if(!items.length||!s)return null;
+ return <div className="tm-raised stack">
+  <div><h3>{s.label}</h3><p className="muted">{s.hint}</p></div>
+  <ul className="tm-ov-list">{items.map(i=><li key={i.id}>
+   <span className="tm-ov-main"><strong>{i.congregation}</strong><small className="muted">{[i.state,i.cards?`${i.cards} cards`:'',i.comments?`${i.comments} comments`:''].filter(Boolean).join(' · ')}</small></span>
+   <Actions item={i} go={go} notify={notify}/>
+  </li>)}</ul>
+ </div>;
+}
+
+function Actions({item,go,notify}:{item:PipelineItem;go:Go;notify:(m:string)=>void}){
+ const qc=useQueryClient(),[busy,setBusy]=React.useState(false);
+ const start=async()=>{if(!item.ws)return;setBusy(true);try{await api.ownerCheckStart(item.ws);await qc.invalidateQueries({queryKey:['tm','request-ws']});notify('Ready for your check.');}catch(e){notify((e as Error).message);}finally{setBusy(false);}};
+ if(!item.ws)return <div className="actions"><Button onClick={()=>go('requests')}>{'Open request'}</Button></div>;
+ const open=`?territory&ws=${encodeURIComponent(item.ws)}`;
+ return <div className="actions">
+  {item.startCheck&&<Button className="primary" busy={busy} onClick={()=>void start()}><Send/>{'Start your check'}</Button>}
+  {item.step==='congregation'&&<Button onClick={()=>void api.copyReviewLink(item.ws as string,notify)}><Copy/>{'Copy review link'}</Button>}
+  {item.step!=='drawing'&&<a className={item.state==='Waiting for your check'?'button primary':'button'} href={open}><ExternalLink/>{item.state==='Waiting for your check'?'Check the cards now':'Open workspace'}</a>}
+  {item.step==='drawing'&&<Button onClick={()=>go('requests')}>{'Open request'}</Button>}
+ </div>;
 }

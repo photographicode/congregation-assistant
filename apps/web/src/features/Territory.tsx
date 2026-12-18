@@ -106,26 +106,20 @@ const TABS:{id:Tab;label:string;icon:React.ReactNode}[]=[{id:'dashboard',label:'
 function TabButton({tab,active,onClick}:{tab:{label:string;icon:React.ReactNode};active:boolean;onClick:()=>void}){
  return <button type="button" className={active?'active':''} aria-current={active?'page':undefined} onClick={onClick}>{tab.icon}<span>{tab.label}</span></button>;
 }
-type OwnerTab='overview'|'requests'|'generator'|'workspaces';
-const OWNER_TABS:{id:OwnerTab;label:string;icon:React.ReactNode}[]=[{id:'overview',label:'Overview',icon:<Gauge/>},{id:'requests',label:'Requests',icon:<Inbox/>},{id:'generator',label:'Generator',icon:<Wand2/>},{id:'workspaces',label:'Workspaces',icon:<Building2/>}];
+type OwnerTab='overview'|'requests'|'workspaces';
+const OWNER_TABS:{id:OwnerTab;label:string;icon:React.ReactNode}[]=[{id:'overview',label:'Today',icon:<Gauge/>},{id:'requests',label:'Requests',icon:<Inbox/>},{id:'workspaces',label:'Workspaces',icon:<Building2/>}];
 /** What territory owners see after signing in: requests from the public form, the generator, and every workspace. */
 function OwnerHome({onSignOut}:{onSignOut:()=>void}){
  const [tab,setTab]=React.useState<OwnerTab>('overview'),[notice,setNotice]=React.useState('');
  return <div className="tm tm-shell">
   <header className="tm-top">
-   <div className="tm-title"><span className="tm-mark"><ShieldCheck/></span><div><strong>{'Territory owner'}</strong><small>{'Requests, generator and workspaces'+(demo?' · Fictional demo':'')}</small></div></div>
-   <div className="tm-top-actions"><a className="button" href={territoryUrl('territory&public')} target="_blank" rel="noreferrer"><ExternalLink/><span>{'View public page'}</span></a>{!standalone()&&<a className="button tm-back" href={mainAppUrl()} aria-label={'Back to Congregation Assistant'}><ArrowLeft/><span>{'Congregation Assistant'}</span></a>}<Button onClick={onSignOut} aria-label={'Sign out'}><LogOut/></Button></div>
+   <div className="tm-title"><span className="tm-mark"><ShieldCheck/></span><div><strong>{'Territory owner'}</strong><small>{'Requests, cards and workspaces'+(demo?' · Fictional demo':'')}</small></div></div>
+   <div className="tm-top-actions"><a className="button" href={generatorUrl()} target="tm-generator"><Wand2/><span>{'Generator'}</span></a><a className="button" href={territoryUrl('territory&public')} target="_blank" rel="noreferrer"><ExternalLink/><span>{'Public page'}</span></a>{!standalone()&&<a className="button tm-back" href={mainAppUrl()} aria-label={'Back to Congregation Assistant'}><ArrowLeft/><span>{'Congregation Assistant'}</span></a>}<Button onClick={onSignOut} aria-label={'Sign out'}><LogOut/></Button></div>
   </header>
   <nav className="tm-tabs" aria-label={'Territory owner'}>{OWNER_TABS.map(t=><TabButton key={t.id} tab={t} active={tab===t.id} onClick={()=>setTab(t.id)}/>)}</nav>
   <main className="tm-main">
-   {tab==='overview'&&<TerritoryOwnerOverview go={setTab}/>}
+   {tab==='overview'&&<TerritoryOwnerOverview go={setTab} notify={setNotice}/>}
    {tab==='requests'&&<TerritoryRequests notify={setNotice}/>}
-   {tab==='generator'&&<section className="tm-raised stack">
-    <h2>{'Territory generator'}</h2>
-    <p>{'Split a boundary KML into territories along roads, review and number them, then print the Territory Map Cards and the full wall map.'}</p>
-    <p className="muted">{"A request’s boundary file opens straight in the generator from Requests → Open in generator. Generator projects are kept in this browser; use its Backup page to keep a copy."}</p>
-    <div className="actions"><a className="button primary" href={generatorUrl()} target="tm-generator"><ExternalLink/>{'Open the generator'}</a></div>
-   </section>}
    {tab==='workspaces'&&<TerritoryOwner notify={setNotice}/>}
   </main>
   {notice&&<Toast message={notice} onClose={()=>setNotice('')}/>}
