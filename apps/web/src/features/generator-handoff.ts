@@ -29,6 +29,10 @@ export type Links = { congregation: string | null; links: { number: string; mapU
 /** Opens the generator and gives it the workspace's My Maps links, so its QR codes match. */
 export const openLinksInGenerator = (load: () => Promise<Links>) => sendToGenerator(load, (l) => [{ type: "tm-links", links: l.links }, []]);
 
+export type OpenWorkspace = { workspace: string; territories: unknown[] } & Record<string, unknown>;
+/** Opens the generator with a workspace's cards, comments and push key, so its cards can be edited and pushed back. */
+export const openWorkspaceInGenerator = (load: () => Promise<OpenWorkspace>) => sendToGenerator(load, (w) => [{ ...w, type: "tm-workspace" }, []]);
+
 function sendToGenerator<T>(load: () => Promise<T>, message: (data: T) => [unknown, Transferable[]]): Promise<void> {
   const url = generatorUrl();
   const origin = new URL(url).origin;

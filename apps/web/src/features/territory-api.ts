@@ -349,6 +349,10 @@ export async function mapJobStatus(ws:string){return demo?null:mapJobSchema.pars
 /** Owner: every map link of the workspace, for the generator. */
 export async function mapLinks(ws:string){if(demo)fail('The demo has no map links.');return z.object({congregation:z.string().nullable(),links:z.array(z.object({number:z.string(),mapUrl:z.string()}))}).parse(await rpc('tm_map_links',{p_ws:ws}));}
 /** Owner: the request's workspace (made now if missing; its contact email is the admin). */
+const generatorOpenSchema=z.object({workspace:z.string(),name:z.string(),request:z.string().nullable().transform(v=>v??undefined),state:z.string(),key:z.string(),
+ territories:z.array(z.object({number:z.string(),name:z.string(),mapUrl:z.string(),boundary:z.unknown(),points:z.array(z.unknown()),comment:z.string(),ok:z.boolean()}))});
+/** Owner or admin: everything the generator needs to edit this workspace's cards, with a fresh push key (never put in a link). */
+export async function generatorOpen(ws:string){if(demo)fail('The demo cannot open its cards in the generator.');return generatorOpenSchema.parse(await rpc('tm_generator_open',{p_ws:ws}));}
 export async function workspaceForRequest(request:string){return demo?'demo-ws':z.string().parse(await rpc('tm_workspace_for_request',{p_request:request}));}
 /** Owner: the congregation's Google Drive folder and full map links. A new full map link emails the admin and makes the request ready for use. */
 export async function setDriveLinks(ws:string,folder:string,fullMap:string){

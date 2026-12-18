@@ -28,6 +28,7 @@ import {StartHere,SupportPanels} from './TerritorySupport';
 import {showsReview} from './territory-review-model';
 import {CardPlaceholder} from './CardSketch';
 import {InstallBanner,InstallTerritories,standalone,useTerritoryInstallable} from './TerritoryInstall';
+import {openWorkspaceInGenerator} from './generator-handoff';
 import './territory.css';
 
 type Tab='dashboard'|'territories'|'issues'|'settings'|'owner';
@@ -129,13 +130,18 @@ function LoadState({loading,error,retry}:{loading:boolean;error:unknown;retry:()
  if(loading)return <main className="tm tm-center"><Skeleton label={'Opening territories…'}/></main>;
  return <main className="tm tm-center"><section className="tm-raised tm-login stack"><h1>{'Territories could not load'}</h1><p role="alert">{(error as Error|null)?.message}</p><Button onClick={retry}>{'Retry'}</Button></section></main>;
 }
-function Header({d,onSwitch,onSignOut}:{d:WorkspaceData;onSwitch?:()=>void;onSignOut:()=>void}){
+function Header({d,onSwitch,onSignOut,onEdit}:{d:WorkspaceData;onSwitch?:()=>void;onSignOut:()=>void;onEdit?:()=>void}){
  const role=d.role==='admin'?'Admin':'Viewer';
  return <header className="tm-top">
   <div className="tm-title"><span className="tm-mark"><MapIcon/></span><div><strong>{d.workspace.name}</strong><small>{'Territory manager · '+role+(demo?' · Fictional demo':'')}</small></div></div>
-  <div className="tm-top-actions">{onSwitch&&<Button onClick={onSwitch}>{'Switch'}</Button>}{!standalone()&&<a className="button tm-back" href={mainAppUrl()} aria-label={'Back to Congregation Assistant'}><ArrowLeft/><span>{'Congregation Assistant'}</span></a>}{demo?<Button onClick={onSignOut}><LogOut/>{'Exit demo'}</Button>:<Button onClick={onSignOut} aria-label={'Sign out'}><LogOut/></Button>}</div>
+  <div className="tm-top-actions">{onEdit&&<Button onClick={onEdit}><Wand2/><span>{'Edit in generator'}</span></Button>}{onSwitch&&<Button onClick={onSwitch}>{'Switch'}</Button>}{!standalone()&&<a className="button tm-back" href={mainAppUrl()} aria-label={'Back to Congregation Assistant'}><ArrowLeft/><span>{'Congregation Assistant'}</span></a>}{demo?<Button onClick={onSignOut}><LogOut/>{'Exit demo'}</Button>:<Button onClick={onSignOut} aria-label={'Sign out'}><LogOut/></Button>}</div>
  </header>;
 }
+/** Owner: opens this workspace's cards, comments and push key in the generator; changed cards come back by themselves.
+ * Called straight from the click, so the generator window is not blocked as a pop-up. */
+const editInGenerator=(ws:string,notify:(m:string)=>void)=>void openWorkspaceInGenerator(()=>api.generatorOpen(ws))
+ .then(()=>notify('Opened in the generator. Cards you change there come back here a few minutes after your last edit.'),(e:Error)=>notify(e.message));
+const editHandler=(owner:boolean,d:WorkspaceData,ws:string,notify:(m:string)=>void)=>owner&&d.territories.some(t=>t.has_boundary)?()=>editInGenerator(ws,notify):undefined;
 /** Territory images share one shape; cards and the detail image take it from the first image. */
 function useImageRatio(territories?:Territory[]){
  const src=territories?.find(t=>t.thumb)?.thumb;
@@ -163,7 +169,7 @@ function Manager({ws,owner,onSwitch,onSignOut}:{ws:string;owner:boolean;onSwitch
  // Analytics are for admins only; a viewer opens on the territory list.
  const shown:Tab=tab==='dashboard'&&d.role!=='admin'?'territories':tab;
  return <div className="tm tm-shell">
-  <Header d={d} onSwitch={onSwitch} onSignOut={onSignOut}/>
+  <Header d={d} onSwitch={onSwitch} onSignOut={onSignOut} onEdit={editHandler(owner,d,ws,setNotice)}/>
   {!reviewing&&<nav className="tm-tabs" aria-label={"Territory manager"}>{TABS.filter(t=>(owner||t.id!=='owner')&&(t.id!=='dashboard'||d.role==='admin')).map(t=><TabButton key={t.id} tab={t} active={shown===t.id} onClick={()=>setTab(t.id)}/>)}</nav>}
   <main className="tm-main">
    {demo?<DemoBanner count={d.territories.length} onDisplay={()=>setTab('settings')}/>:<InstallBanner/>}
