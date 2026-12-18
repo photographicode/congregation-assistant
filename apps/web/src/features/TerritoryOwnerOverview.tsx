@@ -27,7 +27,7 @@ export function TerritoryOwnerOverview({go,notify}:{go:Go;notify:(m:string)=>voi
  return <section className="stack tm-overview">
   <Hero mine={mine} ws={owner.data?.workspaces??[]} go={go}/>
   <div className="tm-ov-kpis">{STEPS.map(s=><div key={s.id} className={'tm-raised tm-ov-tile'+(s.id==='check'&&mine?' warn':'')}><span className="muted">{s.label}</span><strong>{items.filter(i=>i.step===s.id).length}</strong></div>)}</div>
-  <Status error={Boolean(help.error||owner.error)} loading={help.isLoading} empty={!items.length}/>
+  <Status error={Boolean(help.error||owner.error||reviews.error)} loading={help.isLoading} empty={!items.length}/>
   {STEPS.map(s=><StepList key={s.id} step={s.id} items={items.filter(i=>i.step===s.id)} go={go} notify={notify}/>)}
   {pendingWs>0&&<button type="button" className="tm-raised tm-ov-alert" onClick={()=>go('workspaces')}><Building2/>{`${pendingWs} workspace ${pendingWs===1?'request is':'requests are'} waiting for approval`}<ArrowRight/></button>}
  </section>;
