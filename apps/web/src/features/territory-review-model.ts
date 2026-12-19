@@ -27,7 +27,8 @@ export function reviewIntro(who:'admin'|'owner'|'viewer',cards:number){
 /** Who may do what on the review screen. During the owner's own check (state owner) the owner ticks and writes
  * edits; during the congregation's review (state review) only its admin does: owners and viewers just look. */
 export function reviewMode(state:string,role:string,owner:boolean){
- const self=owner&&(state==='owner'||state==='fixing'),who=reviewer(role,owner);
+ // The owner's own screen also after the congregation asked for changes: the owner makes them, then checks again.
+ const self=owner&&(state==='owner'||state==='fixing'||state==='changes'),who=reviewer(role,owner);
  const open=state==='review'||(self&&state==='owner');
  return {self,who,open,admin:who==='admin'||(self&&state==='owner')};
 }
@@ -35,6 +36,7 @@ export function reviewMode(state:string,role:string,owner:boolean){
 export const showsReview=(state:string,owner:boolean)=>['review','changes'].includes(state)||(owner&&['owner','fixing'].includes(state));
 /** The owner's own check before the congregation sees the cards: what the screen says. */
 export function ownerCheckIntro(state:string,cards:number,edits:number){
+ if(state==='changes')return `The congregation asked for ${plural(edits,'change')}: see the comments under the cards. The names and landmarks the admin fixed are already on them. Make the changes in the generator ("Edit in generator" above), then press "Check the corrected cards".`;
  if(state==='fixing')return 'Your edits are being applied in the generator: "Edit in generator" above lists your notes on its Review step, and changed cards come back here by themselves. When every edit is done, press "Check the corrected cards".';
  return `Check each of the ${cards} cards and their landmarks: tap a card to see it full size. Press "Mark as right", or write the edit under it. `+
   (edits?`Then press "Apply ${plural(edits,'edit')}".`:'When every card is right, send them to the congregation.');

@@ -32,6 +32,8 @@ describe('territory card review',()=>{
   expect(ownerCheckIntro('fixing',12,2)).toMatch(/being applied/);
   expect(reviewMode('owner','admin',true)).toEqual({self:true,who:'owner',open:true,admin:true});
   expect(reviewMode('fixing','admin',true)).toMatchObject({self:true,open:false,admin:false});
+  expect(reviewMode('changes','admin',true)).toMatchObject({self:true,open:false,admin:false});
+  expect(ownerCheckIntro('changes',12,2)).toMatch(/asked for 2 changes/);
   expect(reviewMode('review','admin',true)).toMatchObject({self:false,open:true,admin:false});
   expect(reviewMode('review','admin',false)).toMatchObject({self:false,open:true,admin:true});
  });

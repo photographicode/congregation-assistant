@@ -79,7 +79,7 @@ function Status({open,self,cards,checked,comments,intro}:{open:boolean;self:bool
 }
 /** The owner's edits are being made in the generator, whose pushes do not end that state: the owner says when they are done. */
 function Recheck({self,state,busy,onGo}:{self:boolean;state:string;busy:string;onGo:()=>void}){
- if(!self||state!=='fixing')return null;
+ if(!self||(state!=='fixing'&&state!=='changes'))return null;
  return <div className="actions"><Button className="primary" busy={busy==='check'} disabled={Boolean(busy)} onClick={onGo}><Check/>{'Check the corrected cards'}</Button></div>;
 }
 type Act=(kind:string,fn:(ws:string)=>Promise<void>,done:string)=>void;
