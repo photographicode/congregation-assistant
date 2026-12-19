@@ -12,7 +12,7 @@ type Kind = "workspace" | "territory";
 // The territory site keeps its own visitors: "Back to the website" returns to its landing page.
 const homeUrl = () => (onTerritoryHost() ? location.origin + "/" : config.PUBLIC_SITE_URL + "/");
 const COPY: Record<Kind, { title: string; heading: string; thanks: string }> = {
-  territory: { title: "Territories · Congregation Assistant", heading: "Territories", thanks: "Thank you. Your territory cards are being drawn now. We check every card, then email you a private link to check them with your territory overseer." },
+  territory: { title: "Territories · Congregation Assistant", heading: "Territories", thanks: "Thank you. Your request is in. We email you at each step, with a private link to check your territory cards." },
   workspace: { title: "Request a workspace · Congregation Assistant", heading: "Request a congregation workspace", thanks: "Thank you. We will email you when the workspace is ready." },
 };
 const NAME_MAX = 100, CONGREGATION_MAX = 150, EMAIL_MAX = 150, PHONE_MAX = 30, DETAILS_MIN = 10, DETAILS_MAX = 2000, DETAILS_ROWS = 5, REFERENCE_LENGTH = 8;

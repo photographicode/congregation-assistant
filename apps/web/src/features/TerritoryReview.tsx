@@ -42,7 +42,8 @@ export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
  const editing=open&&admin;
  // The demo's sample cards have no images; their sketches stand in.
  const cards=[...d.territories].filter(t=>t.has_image||demo).sort(byNumber);
- const comments=cards.filter(t=>t.review_comment).length,checked=cards.filter(checkedCard).length;
+ // In the owner's own check, a comment on a card changed since then is done: it no longer holds back sending.
+ const comments=cards.filter(t=>t.review_comment&&!(self&&changedSinceComment(t))).length,checked=cards.filter(checkedCard).length;
  const intro=self?ownerCheckIntro(d.workspace.review_state,cards.length,comments):reviewIntro(who,cards.length);
  const [busy,setBusy]=React.useState(''),[confirm,setConfirm]=React.useState(false),[view,setView]=React.useState<number|null>(null),[naming,setNaming]=React.useState('');
  // Names and landmarks, when the cards were sent with their outlines: only the admin, only while in review.
@@ -123,7 +124,7 @@ function ReviewCard({t,editable,onView,notify,refresh,named,onName,neighbours}:C
    {changed&&<Chip tone="ok">{'Changed since your comment'}</Chip>}
    <Tick t={t} editable={editable} notify={notify} refresh={refresh}/>
    {editable?<Comment t={t} notify={notify} refresh={refresh} neighbours={neighbours}/>
-    :t.review_comment&&<p><small className="muted">{'Your comment: '}</small>{t.review_comment}</p>}
+    :t.review_comment&&<p><small className="muted">{'Comment: '}</small>{t.review_comment}</p>}
    {onName&&<Naming named={named} onName={onName}/>}
   </span>
  </article>;
