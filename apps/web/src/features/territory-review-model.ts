@@ -35,7 +35,7 @@ export function reviewMode(state:string,role:string,owner:boolean){
 export const showsReview=(state:string,owner:boolean)=>['review','changes'].includes(state)||(owner&&['owner','fixing'].includes(state));
 /** The owner's own check before the congregation sees the cards: what the screen says. */
 export function ownerCheckIntro(state:string,cards:number,edits:number){
- if(state==='fixing')return 'Your edits are being applied. The corrected cards come back here for you to check again; you get an email when they are ready.';
+ if(state==='fixing')return 'Your edits are being applied in the generator: "Edit in generator" above lists your notes on its Review step, and changed cards come back here by themselves. When every edit is done, press "Check the corrected cards".';
  return `Check each of the ${cards} cards and their landmarks: tap a card to see it full size. Press "Mark as right", or write the edit under it. `+
   (edits?`Then press "Apply ${plural(edits,'edit')}".`:'When every card is right, send them to the congregation.');
 }

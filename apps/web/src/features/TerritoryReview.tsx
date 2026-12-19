@@ -58,6 +58,7 @@ export function ReviewScreen({d,ws,refresh,notify,owner}:Ctx&{owner:boolean}){
   {!self&&<Progress d={d}/>}
   <section className="tm-raised stack">
    <Status open={open} self={self} cards={cards.length} checked={checked} comments={comments} intro={intro}/>
+   <Recheck self={self} state={d.workspace.review_state} busy={busy} onGo={()=>void act('check',()=>api.ownerCheckStart(ws),'Ready for your check again.')}/>
    {editing&&<Finish self={self} comments={comments} busy={busy} onConfirm={()=>setConfirm(true)}
     act={(kind,fn,done)=>void act(kind,()=>fn(ws),done)}/>}
   </section>
@@ -76,6 +77,11 @@ function Status({open,self,cards,checked,comments,intro}:{open:boolean;self:bool
   <progress max={cards} value={checked+comments} aria-label={'Cards checked'}/></>}
   <p role={open?undefined:'status'}>{intro}</p></>;
 }
+/** The owner's edits are being made in the generator, whose pushes do not end that state: the owner says when they are done. */
+function Recheck({self,state,busy,onGo}:{self:boolean;state:string;busy:string;onGo:()=>void}){
+ if(!self||state!=='fixing')return null;
+ return <div className="actions"><Button className="primary" busy={busy==='check'} disabled={Boolean(busy)} onClick={onGo}><Check/>{'Check the corrected cards'}</Button></div>;
+}
 type Act=(kind:string,fn:(ws:string)=>Promise<void>,done:string)=>void;
 /** One way to finish. The owner's check: apply the edits and check again, or with none send the cards to the congregation.
  * The admin's review: send the changes, or with none approve every card. */
@@ -85,7 +91,7 @@ function Finish({self,comments,busy,act,onConfirm}:{self:boolean;comments:number
   ?<HoldButton className="primary" busy={busy===kind} disabled={Boolean(busy)} onConfirm={()=>act(kind,fn,done)}><Send/>{label}</HoldButton>
   :<Button className="primary" busy={busy===kind} disabled={Boolean(busy)} onClick={()=>act(kind,fn,done)}><Send/>{label}</Button>;
  if(self)return <div className="actions">{comments
-  ?go('apply',api.ownerCheckFinish,'Edits sent. The corrected cards come back here for your check.',`Apply ${plural(comments,'edit')}`)
+  ?go('apply',api.ownerCheckFinish,'Edits saved. Fix the cards in the generator, then press "Check the corrected cards".',`Apply ${plural(comments,'edit')}`)
   :go('send',api.reviewSend,'Cards sent. The admin is emailed to check them.','Send to the congregation for review')}</div>;
  return <div className="actions">{comments
   ?go('send',api.reviewSubmit,'Changes sent. We will email you when the cards are corrected.',`Send ${plural(comments,'change')}`)

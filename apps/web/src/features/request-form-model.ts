@@ -31,7 +31,8 @@ export const territoryProblem = (needs: Need[], files: { length: number }) => {
   return files.length ? "" : "Add the KML file from JW Hub. Your congregation secretary can give it to you.";
 };
 // How many territories to make. The automatic draft reads "[Territories: 60+]" and makes that many; "" lets it choose.
-export const COUNTS = ["30+", "60+", "100+", "120+", "150+"];
+// At least 40 are always made (the generator's MIN_TERRITORIES), so the smallest choice is 40+.
+export const COUNTS = ["40+", "60+", "100+", "120+", "150+"];
 /** The request details: labels in brackets first (the owner dashboard shows them as chips), then the free text. */
 /** `count` is one of COUNTS, or "" to let us choose; it is left out once the territories are drawn. */
 export const requestDetails = (needs: Need[], areas: string[], { progress, count = "" }: { progress: number; count?: string }, text: string) =>

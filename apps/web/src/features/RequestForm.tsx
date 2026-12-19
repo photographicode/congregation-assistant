@@ -12,7 +12,7 @@ type Kind = "workspace" | "territory";
 // The territory site keeps its own visitors: "Back to the website" returns to its landing page.
 const homeUrl = () => (onTerritoryHost() ? location.origin + "/" : config.PUBLIC_SITE_URL + "/");
 const COPY: Record<Kind, { title: string; heading: string; thanks: string }> = {
-  territory: { title: "Territories · Congregation Assistant", heading: "Territories", thanks: "Thank you. We will email you about your territories." },
+  territory: { title: "Territories · Congregation Assistant", heading: "Territories", thanks: "Thank you. Your territory cards are being drawn now. We check every card, then email you a private link to check them with your territory overseer." },
   workspace: { title: "Request a workspace · Congregation Assistant", heading: "Request a congregation workspace", thanks: "Thank you. We will email you when the workspace is ready." },
 };
 const NAME_MAX = 100, CONGREGATION_MAX = 150, EMAIL_MAX = 150, PHONE_MAX = 30, DETAILS_MIN = 10, DETAILS_MAX = 2000, DETAILS_ROWS = 5, REFERENCE_LENGTH = 8;
@@ -143,7 +143,7 @@ function TerritoryChoice({ help, onHelp }: { help: boolean; onHelp: () => void }
           <li>{"a QR code that opens the territory in Google Maps, which can be shared with the publisher"}</li>
           <li>{"the card-care note in your language"}</li>
         </ul>
-        <p>{"Start from just the KML file from Hub, then tick what you need: Territory Cards, a full map, the Territory Management Software, or all three. We reply by email with what we need. There is no fee; voluntary donations only."}</p>
+        <p>{"Start from just the KML file from Hub, then tick what you need: Territory Cards, a full map, the Territory Management Software, or all three. Your cards are drawn from the boundary and checked by us, then you check them on one private link. There is no fee; voluntary donations only."}</p>
         {!help && <button className="button" onClick={onHelp} type="button">{"Request help"}</button>}
       </section>
     </div>
